@@ -29,7 +29,11 @@ export const getAllAttendance = async (req, res) => {
       params.push(date);
     }
 
-    if (member_id) {
+    // Privacy Protection: Members only see their own attendance logs
+    if (req.admin && req.admin.user_type === 'Member') {
+      query += ` AND a.member_id = ?`;
+      params.push(req.admin.admin_id);
+    } else if (member_id) {
       query += ` AND a.member_id = ?`;
       params.push(member_id);
     }
@@ -81,7 +85,21 @@ export const getTodayAttendance = async (req, res) => {
 // POST member check-in
 export const checkInMember = async (req, res) => {
   try {
-    const { member_id, date, check_in_time } = req.body;
+    // Anti-Forgery Security Check: Admins cannot punch attendance for members
+    if (req.admin && req.admin.user_type === 'Admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Attendance forgery prevention: Administrators cannot manually punch attendance for users. Members must record their own attendance upon arrival.',
+      });
+    }
+
+    let targetMemberId = req.body.member_id;
+    if (req.admin && req.admin.user_type === 'Member') {
+      targetMemberId = req.admin.admin_id; // locked to member themselves
+    }
+
+    const { date, check_in_time } = req.body;
+    const member_id = targetMemberId;
 
     if (!member_id) {
       return res.status(400).json({ success: false, message: 'Member ID is required.' });
@@ -153,6 +171,14 @@ export const checkOutMember = async (req, res) => {
     const { id } = req.params;
     const { check_out_time } = req.body;
 
+    // Anti-Forgery Security Check: Admins cannot punch check-out for members
+    if (req.admin && req.admin.user_type === 'Admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Attendance forgery prevention: Administrators cannot punch check-out timestamps for users.',
+      });
+    }
+
     const [rows] = await pool.query(
       'SELECT attendance_id, member_id, check_in_time, check_out_time FROM Attendance WHERE attendance_id = ?',
       [id]
@@ -160,6 +186,13 @@ export const checkOutMember = async (req, res) => {
 
     if (rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Attendance record not found.' });
+    }
+
+    if (req.admin && req.admin.user_type === 'Member' && String(rows[0].member_id) !== String(req.admin.admin_id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: You can only check out of your own attendance session.',
+      });
     }
 
     if (rows[0].check_out_time) {

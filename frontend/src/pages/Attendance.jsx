@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import Badge from '../components/Badge';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -15,9 +16,15 @@ import {
   Search,
   Trash2,
   RefreshCw,
+  Shield,
+  Sparkles,
 } from 'lucide-react';
 
 export const Attendance = () => {
+  const { admin } = useAuth();
+  const isAdmin = admin?.user_type === 'Admin';
+  const isMember = admin?.user_type === 'Member';
+
   const [attendanceList, setAttendanceList] = useState([]);
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -56,7 +63,8 @@ export const Attendance = () => {
   // Handle Quick Check-In
   const handleCheckIn = async (e) => {
     e.preventDefault();
-    if (!selectedMemberId) {
+    const effectiveMemberId = isMember ? admin?.admin_id : selectedMemberId;
+    if (!effectiveMemberId) {
       setActionError('Please select a member to check in.');
       return;
     }
@@ -67,7 +75,7 @@ export const Attendance = () => {
 
     try {
       const res = await api.checkIn({
-        member_id: parseInt(selectedMemberId, 10),
+        member_id: parseInt(effectiveMemberId, 10),
         date: selectedDate,
       });
 
@@ -175,54 +183,55 @@ export const Attendance = () => {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+          gridTemplateColumns: !isAdmin ? 'repeat(auto-fit, minmax(360px, 1fr))' : '1fr',
           gap: '24px',
           marginBottom: '28px',
         }}
       >
-        {/* Quick Check-In Station Form */}
-        <div className="card">
-          <h3 className="card-title">
-            <LogIn size={20} color="var(--primary)" />
-            Instant Member Check-In Station
-          </h3>
-          <p className="card-subtitle">
-            Validates active subscription &amp; prevents duplicate check-in
-          </p>
+        {!isAdmin && (
+          <div className="card">
+            <h3 className="card-title">
+              <LogIn size={20} color="var(--primary)" />
+              My Attendance Check-In Station
+            </h3>
+            <p className="card-subtitle">
+              Verify active subscription &amp; record your check-in timestamp
+            </p>
 
-          <form onSubmit={handleCheckIn}>
-            <div className="form-group">
-              <label className="form-label">Search / Select Gym Member *</label>
-              <select
-                className="form-control"
-                value={selectedMemberId}
-                onChange={(e) => setSelectedMemberId(e.target.value)}
-              >
-                <option value="">-- Choose Member to Check In --</option>
-                {members.map((m) => (
-                  <option key={m.member_id} value={m.member_id}>
-                    #{m.member_id} - {m.first_name} {m.last_name} ({m.phone}) {m.active_plan ? `[${m.active_plan}]` : '[No Active Plan]'}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <form onSubmit={handleCheckIn}>
+              <div className="form-group">
+                <label className="form-label">Athlete Name (You)</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  disabled
+                  value={`${admin?.full_name} (${admin?.email || admin?.username})`}
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.03)',
+                    color: 'var(--text-main)',
+                    fontWeight: 600,
+                    cursor: 'not-allowed',
+                  }}
+                />
+              </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '16px' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>
-                Timestamp: <b>Current System Time</b>
-              </span>
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={checkingIn || !selectedMemberId}
-                style={{ gap: '8px' }}
-              >
-                <LogIn size={16} />
-                {checkingIn ? 'Logging...' : 'Punch Check-In'}
-              </button>
-            </div>
-          </form>
-        </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '18px' }}>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>
+                  Live System Time: <b>Auto-Logged</b>
+                </span>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={checkingIn}
+                  style={{ gap: '8px' }}
+                >
+                  <LogIn size={16} />
+                  {checkingIn ? 'Recording...' : 'Punch In My Attendance'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
 
         {/* Real-time Gym Floor Headcount Pill */}
         <div
@@ -319,7 +328,7 @@ export const Attendance = () => {
                     <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }}>
                       {att.check_out_time ? (
                         att.check_out_time
-                      ) : (
+                      ) : !isAdmin && isMember && String(att.member_id) === String(admin?.admin_id) ? (
                         <button
                           onClick={() => handleCheckOut(att.attendance_id)}
                           className="btn btn-primary btn-sm"
@@ -327,6 +336,8 @@ export const Attendance = () => {
                         >
                           <LogOut size={13} /> Punch Out
                         </button>
+                      ) : (
+                        <span style={{ color: 'var(--success)', fontWeight: 600, fontSize: '0.8rem' }}>Active Session</span>
                       )}
                     </td>
                     <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.825rem' }}>

@@ -198,46 +198,6 @@ export const AssignMembership = () => {
         </div>
       )}
 
-      {/* 1. ADMIN VIEW: Clean Architectural Info Banner (No assignment form for Admin) */}
-      {isAdmin && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '16px',
-            padding: '18px 22px',
-            background: 'rgba(6, 182, 212, 0.08)',
-            borderRadius: 'var(--radius-lg)',
-            border: '1px solid rgba(6, 182, 212, 0.25)',
-            marginBottom: '28px',
-          }}
-        >
-          <div
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: '12px',
-              background: 'rgba(6, 182, 212, 0.15)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <Shield size={24} color="var(--accent-cyan)" />
-          </div>
-          <div>
-            <div style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: '0.95rem' }}>
-              Self-Service Member Subscriptions Model
-            </div>
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '3px', lineHeight: 1.5 }}>
-              Gym members select and purchase their own membership tiers directly through their athlete account.
-              Administrators maintain real-time monitoring of all subscribed athletes, expiration dates, and payment records below.
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* 2. MEMBER VIEW: Self-Service Plan Selection Form */}
       {isMember && (
         <div className="card" style={{ marginBottom: '32px' }}>
