@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import Badge from '../components/Badge';
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 
 export const Payments = () => {
+  const navigate = useNavigate();
   const { admin } = useAuth();
   const isAdmin = admin?.user_type === 'Admin';
   const [payments, setPayments] = useState([]);
@@ -141,15 +143,19 @@ export const Payments = () => {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Payment Management</h1>
+          <h1 className="page-title">
+            {isAdmin ? 'Payment Records & Financial Ledger' : 'My Invoices & Payment History'}
+          </h1>
           <p className="page-subtitle">
-            Financial transactions, invoice receipts, and revenue aggregates powered by MySQL
+            {isAdmin
+              ? 'Real-time ledger of member subscription payments, tax receipts, and revenue telemetry.'
+              : 'View your personal subscription transaction history and download official tax receipts.'}
           </p>
         </div>
 
-        {isAdmin && (
-          <button onClick={handleOpenAdd} className="btn btn-primary">
-            <Plus size={18} /> Record Payment
+        {!isAdmin && (
+          <button onClick={() => navigate('/assign-membership')} className="btn btn-primary">
+            <CreditCard size={18} /> Choose / Renew Membership Plan
           </button>
         )}
       </div>

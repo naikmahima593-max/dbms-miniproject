@@ -14,6 +14,6 @@ router.use(authenticateToken);
 router.get('/', getAllPayments);
 router.get('/stats', getPaymentStats);
 router.get('/:id', getPaymentById);
-router.post('/', requireAdmin, recordPayment);
+router.post('/', recordPayment);
 
 export default router;

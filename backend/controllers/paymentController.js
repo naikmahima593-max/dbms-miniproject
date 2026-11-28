@@ -100,7 +100,15 @@ export const getPaymentById = async (req, res) => {
 // POST record new payment manually
 export const recordPayment = async (req, res) => {
   try {
-    const {
+    // Security Restriction: Admins cannot manually create payments for members
+    if (req.admin && req.admin.user_type === 'Admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Admins cannot create payments for members. Payments are securely initiated only by members when purchasing their desired subscription plan.',
+      });
+    }
+
+    let {
       membership_id,
       member_id,
       amount,
@@ -109,6 +117,10 @@ export const recordPayment = async (req, res) => {
       payment_status = 'Paid',
       transaction_id,
     } = req.body;
+
+    if (req.admin && req.admin.user_type === 'Member') {
+      member_id = req.admin.admin_id;
+    }
 
     if (!membership_id || !member_id || !amount) {
       return res.status(400).json({
