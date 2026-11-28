@@ -128,10 +128,21 @@ export const Members = () => {
     setIsDeleteOpen(true);
   };
 
+  // 18+ Age Restriction threshold
+  const maxDobDate = new Date(new Date().getFullYear() - 18, new Date().getMonth(), new Date().getDate())
+    .toISOString()
+    .slice(0, 10);
+
   // Handle Create Member
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
     setActionError('');
+
+    if (formData.date_of_birth && formData.date_of_birth > maxDobDate) {
+      setActionError('Age restriction violation: Member must be at least 18 years old.');
+      return;
+    }
+
     try {
       const res = await api.createMember(formData);
       if (res.success) {
@@ -444,10 +455,14 @@ export const Members = () => {
               </select>
             </div>
             <div className="form-group">
-              <label className="form-label">Date of Birth *</label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                <label className="form-label" style={{ margin: 0 }}>Date of Birth *</label>
+                <span style={{ fontSize: '0.7rem', color: '#10b981', fontWeight: 600 }}>Age ≥ 18</span>
+              </div>
               <input
                 type="date"
                 className="form-control"
+                max={maxDobDate}
                 required
                 value={formData.date_of_birth}
                 onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
@@ -588,10 +603,14 @@ export const Members = () => {
               </select>
             </div>
             <div className="form-group">
-              <label className="form-label">Date of Birth</label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                <label className="form-label" style={{ margin: 0 }}>Date of Birth</label>
+                <span style={{ fontSize: '0.7rem', color: '#10b981', fontWeight: 600 }}>Age ≥ 18</span>
+              </div>
               <input
                 type="date"
                 className="form-control"
+                max={maxDobDate}
                 value={formData.date_of_birth}
                 onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
               />

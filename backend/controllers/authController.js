@@ -125,6 +125,35 @@ export const login = async (req, res) => {
         });
       }
 
+      // Age restriction check: Age must be >= 18
+      const { age: submittedAge } = req.body;
+      if (submittedAge !== undefined && submittedAge !== null && submittedAge !== '') {
+        const parsedAge = parseInt(submittedAge, 10);
+        if (isNaN(parsedAge) || parsedAge < 18) {
+          return res.status(403).json({
+            success: false,
+            message: 'Age restriction violation: Members must be at least 18 years old (Age ≥ 18) to access gym facilities.',
+          });
+        }
+      }
+
+      // Check registered date of birth
+      if (member.date_of_birth) {
+        const birthDate = new Date(member.date_of_birth);
+        const today = new Date();
+        let calculatedAge = today.getFullYear() - birthDate.getFullYear();
+        const m = today.getMonth() - birthDate.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+          calculatedAge--;
+        }
+        if (calculatedAge < 18) {
+          return res.status(403).json({
+            success: false,
+            message: `Age restriction violation: Member record indicates age ${calculatedAge}. Members must be at least 18 years old.`,
+          });
+        }
+      }
+
       const secret = process.env.JWT_SECRET || 'super_secret_gym_jwt_key_2026';
       const token = jwt.sign(
         {

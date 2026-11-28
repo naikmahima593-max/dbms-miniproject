@@ -205,6 +205,21 @@ export const createMember = async (req, res) => {
       });
     }
 
+    // Age restriction: Must be >= 18
+    const birthDate = new Date(date_of_birth);
+    const today = new Date();
+    let calculatedAge = today.getFullYear() - birthDate.getFullYear();
+    const m = today.getMonth() - birthDate.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+      calculatedAge--;
+    }
+    if (calculatedAge < 18) {
+      return res.status(400).json({
+        success: false,
+        message: `Age restriction violation: Members must be at least 18 years old (provided date of birth indicates age ${calculatedAge}).`,
+      });
+    }
+
     // Check unique constraints for email and phone
     const [existing] = await pool.query(
       'SELECT email, phone FROM Members WHERE email = ? OR phone = ?',

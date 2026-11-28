@@ -31,8 +31,8 @@ export const AuthProvider = ({ children }) => {
     checkAuth();
   }, [token]);
 
-  const login = async (username, password) => {
-    const data = await api.login({ username, password });
+  const login = async (username, password, age) => {
+    const data = await api.login({ username, password, age });
     if (data.success && data.token) {
       localStorage.setItem('gym_auth_token', data.token);
       localStorage.setItem('gym_admin_user', JSON.stringify(data.admin));

@@ -1,11 +1,23 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Zap, Lock, User, ArrowRight, AlertCircle, Sparkles, Shield, Dumbbell, UserCheck } from 'lucide-react';
+import {
+  Zap,
+  Lock,
+  User,
+  ArrowRight,
+  AlertCircle,
+  Sparkles,
+  Shield,
+  Dumbbell,
+  UserCheck,
+  Calendar,
+} from 'lucide-react';
 
 export const Login = () => {
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('admin123');
+  const [age, setAge] = useState('22');
   const [selectedRole, setSelectedRole] = useState('admin');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -24,16 +36,31 @@ export const Login = () => {
     } else if (role === 'member') {
       setUsername('ananya.i@gmail.com');
       setPassword('member123');
+      setAge('22');
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    // Age restriction validation for member login
+    if (selectedRole === 'member') {
+      const parsedAge = parseInt(age, 10);
+      if (!age || isNaN(parsedAge)) {
+        setError('Please fill in your age to continue.');
+        return;
+      }
+      if (parsedAge < 18) {
+        setError('Age restriction violation: You must be at least 18 years old (Age ≥ 18) to log in as a member.');
+        return;
+      }
+    }
+
     setLoading(true);
 
     try {
-      await login(username, password);
+      await login(username, password, selectedRole === 'member' ? parseInt(age, 10) : undefined);
       navigate('/');
     } catch (err) {
       setError(err.message || 'Login failed. Please check your credentials.');
@@ -195,6 +222,8 @@ export const Login = () => {
             marginBottom: '20px',
             fontSize: '0.78rem',
             color: 'var(--text-muted)',
+            flexWrap: 'wrap',
+            gap: '6px',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -203,9 +232,16 @@ export const Login = () => {
               Fill: <b style={{ color: 'var(--text-main)' }}>{username}</b>
             </span>
           </div>
-          <span style={{ color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>
-            key: {password}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>
+              key: {password}
+            </span>
+            {selectedRole === 'member' && (
+              <span style={{ color: '#10b981', fontWeight: 700, fontSize: '0.72rem' }}>
+                &bull; Age ≥ 18
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Error Alert */}
@@ -256,6 +292,56 @@ export const Login = () => {
               />
             </div>
           </div>
+
+          {/* Member Age Restriction Input */}
+          {selectedRole === 'member' && (
+            <div className="form-group">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                <label className="form-label" style={{ margin: 0 }}>
+                  Member Age <span style={{ color: 'var(--danger)' }}>*</span>
+                </label>
+                <span
+                  style={{
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    color: '#10b981',
+                    background: 'rgba(16, 185, 129, 0.12)',
+                    padding: '2px 8px',
+                    borderRadius: '12px',
+                    border: '1px solid rgba(16, 185, 129, 0.25)',
+                  }}
+                >
+                  Age Restriction: Age ≥ 18
+                </span>
+              </div>
+              <div style={{ position: 'relative' }}>
+                <Calendar
+                  size={18}
+                  style={{
+                    position: 'absolute',
+                    left: 14,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--text-dim)',
+                  }}
+                />
+                <input
+                  type="number"
+                  className="form-control"
+                  style={{ paddingLeft: '42px' }}
+                  placeholder="Enter your age (e.g. 21)"
+                  min="18"
+                  max="120"
+                  value={age}
+                  onChange={(e) => setAge(e.target.value)}
+                  required
+                />
+              </div>
+              <p style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '4px', marginBottom: 0 }}>
+                IronPulse Gym policy requires all registered members to be 18 years or older.
+              </p>
+            </div>
+          )}
 
           <div className="form-group" style={{ marginBottom: '26px' }}>
             <label className="form-label">Password</label>
