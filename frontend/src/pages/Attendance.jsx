@@ -13,7 +13,10 @@ import {
   Trash2,
   RefreshCw,
   Dumbbell,
-  UserCheck,
+  Calendar,
+  BarChart2,
+  Users,
+  Award,
 } from 'lucide-react';
 
 export const Attendance = () => {
@@ -22,9 +25,14 @@ export const Attendance = () => {
   const isMember = admin?.user_type === 'Member';
   const isTrainer = admin?.user_type === 'Trainer';
 
-  const [attendanceList, setAttendanceList] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // View Mode: 'daily' (by specific date) or 'monthly' (by month)
+  const [viewMode, setViewMode] = useState('daily');
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10));
+  const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
+
+  const [attendanceList, setAttendanceList] = useState([]);
+  const [monthlySummaryList, setMonthlySummaryList] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   const [checkingIn, setCheckingIn] = useState(false);
   const [checkingOut, setCheckingOut] = useState(false);
@@ -34,9 +42,18 @@ export const Attendance = () => {
   const loadData = async () => {
     try {
       setLoading(true);
-      const attResult = await api.getAttendance({ date: selectedDate });
-      if (attResult.success) {
-        setAttendanceList(attResult.data);
+      if (viewMode === 'daily') {
+        const attResult = await api.getAttendance({ date: selectedDate });
+        if (attResult.success) {
+          setAttendanceList(attResult.data);
+        }
+      } else {
+        const [attResult, sumResult] = await Promise.all([
+          api.getAttendance({ month: selectedMonth }),
+          api.getMonthlyAttendanceSummary({ month: selectedMonth }),
+        ]);
+        if (attResult.success) setAttendanceList(attResult.data);
+        if (sumResult.success) setMonthlySummaryList(sumResult.data);
       }
     } catch (err) {
       console.error('Error loading attendance:', err);
@@ -47,7 +64,7 @@ export const Attendance = () => {
 
   useEffect(() => {
     loadData();
-  }, [selectedDate]);
+  }, [viewMode, selectedDate, selectedMonth]);
 
   // Handle Quick Check-In (Members & Trainers only)
   const handleCheckIn = async (e) => {
@@ -98,8 +115,7 @@ export const Attendance = () => {
     try {
       const res = await api.deleteAttendance(attendanceId);
       if (res.success) {
-        const refreshed = await api.getAttendance({ date: selectedDate });
-        if (refreshed.success) setAttendanceList(refreshed.data);
+        loadData();
       }
     } catch (err) {
       console.error('Error deleting attendance:', err);
@@ -131,6 +147,11 @@ export const Attendance = () => {
       )
     : null;
 
+  // User's summary in monthly mode
+  const myMonthlyRecord = monthlySummaryList.find(
+    (r) => String(r.member_id) === String(admin?.admin_id)
+  );
+
   return (
     <div>
       <div className="page-header">
@@ -138,14 +159,69 @@ export const Attendance = () => {
           <h1 className="page-title">Attendance Tracking</h1>
           <p className="page-subtitle">
             {isAdmin
-              ? 'Real-time gym floor occupancy telemetry and member & trainer attendance records'
-              : 'Record and punch your daily gym check-in and check-out timestamps'}
+              ? 'Real-time daily gym occupancy telemetry & monthly attendance audit reports'
+              : 'Record and punch your daily gym check-in, check-out, and review monthly attendance'}
           </p>
         </div>
 
-        <button onClick={loadData} className="btn btn-secondary btn-sm">
-          <RefreshCw size={15} /> Refresh Station
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {/* View Mode Switcher: Daily (Date) vs Monthly */}
+          <div
+            style={{
+              display: 'inline-flex',
+              padding: '4px',
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
+              borderRadius: 'var(--radius-md)',
+              gap: '4px',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('daily')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: 'var(--radius-sm)',
+                border: 'none',
+                background: viewMode === 'daily' ? 'var(--primary)' : 'transparent',
+                color: viewMode === 'daily' ? '#fff' : 'var(--text-muted)',
+                fontWeight: 600,
+                fontSize: '0.82rem',
+                cursor: 'pointer',
+              }}
+            >
+              <Calendar size={14} />
+              Daily by Date
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('monthly')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                borderRadius: 'var(--radius-sm)',
+                border: 'none',
+                background: viewMode === 'monthly' ? 'var(--primary)' : 'transparent',
+                color: viewMode === 'monthly' ? '#fff' : 'var(--text-muted)',
+                fontWeight: 600,
+                fontSize: '0.82rem',
+                cursor: 'pointer',
+              }}
+            >
+              <BarChart2 size={14} />
+              Monthly Attendance
+            </button>
+          </div>
+
+          <button onClick={loadData} className="btn btn-secondary btn-sm">
+            <RefreshCw size={15} /> Refresh Station
+          </button>
+        </div>
       </div>
 
       {actionSuccess && (
@@ -189,7 +265,7 @@ export const Attendance = () => {
       )}
 
       {/* MEMBER & TRAINER VIEW: Personal Punch Station ONLY */}
-      {(isMember || isTrainer) && (
+      {(isMember || isTrainer) && viewMode === 'daily' && (
         <div style={{ maxWidth: '600px', margin: '0 auto 30px' }}>
           <div className="card">
             {myActiveSession ? (
@@ -361,10 +437,105 @@ export const Attendance = () => {
         </div>
       )}
 
-      {/* ADMIN VIEW: Display Box of Attendees & Down Box Table ONLY for Admin */}
-      {isAdmin && (
+      {/* MEMBER & TRAINER: Monthly Attendance Progress */}
+      {(isMember || isTrainer) && viewMode === 'monthly' && (
+        <div style={{ maxWidth: '640px', margin: '0 auto 30px' }}>
+          <div className="card">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+              <div>
+                <h3 className="card-title" style={{ margin: 0 }}>
+                  <Award size={20} color="var(--primary)" />
+                  My Monthly Attendance Record
+                </h3>
+                <p className="card-subtitle" style={{ margin: '4px 0 0' }}>
+                  Attendance consistency for {selectedMonth}
+                </p>
+              </div>
+
+              <input
+                type="month"
+                className="form-control"
+                style={{ width: '170px', padding: '6px 12px' }}
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+              />
+            </div>
+
+            {loading ? (
+              <LoadingSpinner message="Querying monthly attendance records..." />
+            ) : myMonthlyRecord ? (
+              <div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                    gap: '12px',
+                    marginBottom: '20px',
+                  }}
+                >
+                  <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '14px', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Days Present</div>
+                    <div style={{ fontSize: '1.8rem', fontWeight: 900, color: 'var(--primary)', marginTop: '4px' }}>
+                      {myMonthlyRecord.total_visits}
+                    </div>
+                  </div>
+                  <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '14px', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Completed Sessions</div>
+                    <div style={{ fontSize: '1.8rem', fontWeight: 900, color: 'var(--success)', marginTop: '4px' }}>
+                      {myMonthlyRecord.completed_sessions}
+                    </div>
+                  </div>
+                  <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '14px', borderRadius: 'var(--radius-md)', textAlign: 'center' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Month Range</div>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '8px' }}>
+                      {myMonthlyRecord.first_visit_date || selectedMonth} &rarr; {myMonthlyRecord.last_visit_date || selectedMonth}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="table-responsive">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Check-In</th>
+                        <th>Check-Out</th>
+                        <th>Duration</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {attendanceList.map((att) => (
+                        <tr key={att.attendance_id}>
+                          <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }}>{att.date}</td>
+                          <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }}>{att.check_in_time}</td>
+                          <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem' }}>{att.check_out_time || 'In Session'}</td>
+                          <td style={{ color: 'var(--accent-cyan)', fontWeight: 600, fontSize: '0.85rem' }}>
+                            {att.duration || 'Active'}
+                          </td>
+                          <td>
+                            <Badge status={att.check_out_time ? 'Completed' : 'Present'} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <EmptyState
+                title={`No attendance logged in ${selectedMonth}`}
+                description="Your workouts and attendance for this month will show up here as you punch in."
+              />
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ADMIN VIEW: DAILY MODE */}
+      {isAdmin && viewMode === 'daily' && (
         <>
-          {/* Display box of number of active attendees */}
+          {/* Display box of number of active attendees on date */}
           <div
             className="card"
             style={{
@@ -405,13 +576,13 @@ export const Attendance = () => {
             </div>
           </div>
 
-          {/* Down box: Attendance Log Table */}
+          {/* Down box: Daily Attendance Log Table */}
           <div className="card">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
               <div>
                 <h3 className="card-title">
                   <Clock size={20} color="var(--accent-cyan)" />
-                  Attendance Log for {selectedDate} ({attendanceList.length} Entries)
+                  Daily Attendance Log for {selectedDate} ({attendanceList.length} Entries)
                 </h3>
               </div>
             </div>
@@ -493,6 +664,132 @@ export const Attendance = () => {
                           >
                             <Trash2 size={15} />
                           </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* ADMIN VIEW: MONTHLY ATTENDANCE MODE */}
+      {isAdmin && viewMode === 'monthly' && (
+        <>
+          {/* Monthly Attendance Analytics Header */}
+          <div
+            className="card"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              background: 'linear-gradient(135deg, #111827 0%, #17233d 100%)',
+              marginBottom: '28px',
+            }}
+          >
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-dim)', textTransform: 'uppercase' }}>
+                  Monthly Attendance Audit &amp; Analytics
+                </span>
+                <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--accent-cyan)', boxShadow: '0 0 10px var(--accent-cyan)' }} />
+              </div>
+
+              <div style={{ margin: '18px 0' }}>
+                <h2 style={{ fontSize: '2.4rem', fontWeight: 900, color: 'var(--text-main)', letterSpacing: '-0.02em' }}>
+                  {monthlySummaryList.length} Active Attendees
+                </h2>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                  Total unique athletes and coaches who attended IronPulse Gym during {selectedMonth}
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Month:</span>
+              <input
+                type="month"
+                className="form-control"
+                style={{ width: '180px', padding: '6px 12px' }}
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Monthly Attendance Summary Table */}
+          <div className="card">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px', flexWrap: 'wrap', gap: '12px' }}>
+              <div>
+                <h3 className="card-title">
+                  <BarChart2 size={20} color="var(--primary)" />
+                  Monthly Attendance Ledger for {selectedMonth} ({monthlySummaryList.length} Attendees)
+                </h3>
+                <p className="card-subtitle">
+                  Aggregated attendance counts, visit dates, and session completion metrics
+                </p>
+              </div>
+            </div>
+
+            {loading ? (
+              <LoadingSpinner message="Calculating monthly attendance summaries..." />
+            ) : monthlySummaryList.length === 0 ? (
+              <EmptyState
+                title={`No attendance recorded in ${selectedMonth}`}
+                description="When members and trainers punch in during this month, their monthly summary will automatically appear here."
+              />
+            ) : (
+              <div className="table-responsive">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Attendee</th>
+                      <th>Role</th>
+                      <th>Contact</th>
+                      <th>Total Days Present</th>
+                      <th>Completed Sessions</th>
+                      <th>First Visit</th>
+                      <th>Latest Visit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {monthlySummaryList.map((item, idx) => (
+                      <tr key={idx}>
+                        <td>
+                          <div style={{ fontWeight: 700 }}>{item.attendee_name}</div>
+                        </td>
+                        <td>
+                          <span
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: '12px',
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                              background: item.attendee_type === 'Trainer' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(255, 107, 0, 0.15)',
+                              color: item.attendee_type === 'Trainer' ? '#60a5fa' : 'var(--primary)',
+                            }}
+                          >
+                            {item.attendee_type}
+                          </span>
+                        </td>
+                        <td style={{ fontSize: '0.825rem', color: 'var(--text-muted)' }}>
+                          {item.phone}
+                        </td>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--primary)', fontSize: '0.95rem' }}>
+                          {item.total_visits} Days
+                        </td>
+                        <td>
+                          <span style={{ color: 'var(--success)', fontWeight: 600, fontSize: '0.85rem' }}>
+                            {item.completed_sessions} Sessions
+                          </span>
+                        </td>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.825rem', color: 'var(--text-muted)' }}>
+                          {item.first_visit_date}
+                        </td>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.825rem', color: 'var(--text-main)', fontWeight: 600 }}>
+                          {item.last_visit_date}
                         </td>
                       </tr>
                     ))}

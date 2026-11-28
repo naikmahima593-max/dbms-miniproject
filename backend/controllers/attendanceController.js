@@ -3,7 +3,7 @@ import { pool } from '../config/db.js';
 // GET all attendance records with member and trainer details
 export const getAllAttendance = async (req, res) => {
   try {
-    const { date, member_id, status } = req.query;
+    const { date, month, member_id, status } = req.query;
 
     let query = `
       SELECT 
@@ -37,6 +37,9 @@ export const getAllAttendance = async (req, res) => {
     if (date) {
       query += ` AND a.date = ?`;
       params.push(date);
+    } else if (month) {
+      query += ` AND TO_CHAR(a.date, 'YYYY-MM') = ?`;
+      params.push(month);
     }
 
     // Role-based visibility
@@ -97,6 +100,86 @@ export const getTodayAttendance = async (req, res) => {
 
     res.json({ success: true, count: records.length, data: records });
   } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// GET Monthly Attendance Summary (Aggregate days attended & durations)
+export const getMonthlyAttendanceSummary = async (req, res) => {
+  try {
+    const { month = new Date().toISOString().slice(0, 7) } = req.query; // YYYY-MM
+
+    // Member attendance query for the month
+    let memberQuery = `
+      SELECT 
+        mem.member_id,
+        CONCAT(mem.first_name, ' ', mem.last_name) AS attendee_name,
+        'Member' AS attendee_type,
+        mem.phone,
+        COUNT(a.attendance_id) AS total_visits,
+        MIN(a.date) AS first_visit_date,
+        MAX(a.date) AS last_visit_date,
+        COUNT(CASE WHEN a.check_out_time IS NOT NULL THEN 1 END) AS completed_sessions
+      FROM Members mem
+      INNER JOIN Attendance a ON mem.member_id = a.member_id
+      WHERE TO_CHAR(a.date, 'YYYY-MM') = ?
+    `;
+    const memberParams = [month];
+
+    if (req.admin && req.admin.user_type === 'Member') {
+      memberQuery += ` AND mem.member_id = ?`;
+      memberParams.push(req.admin.admin_id);
+    }
+
+    memberQuery += ` GROUP BY mem.member_id, mem.first_name, mem.last_name, mem.phone ORDER BY total_visits DESC`;
+
+    // Trainer attendance query for the month
+    let trainerQuery = `
+      SELECT 
+        t.trainer_id AS member_id,
+        CONCAT('Coach ', t.first_name, ' ', t.last_name) AS attendee_name,
+        'Trainer' AS attendee_type,
+        t.phone,
+        COUNT(a.attendance_id) AS total_visits,
+        MIN(a.date) AS first_visit_date,
+        MAX(a.date) AS last_visit_date,
+        COUNT(CASE WHEN a.check_out_time IS NOT NULL THEN 1 END) AS completed_sessions
+      FROM Trainers t
+      INNER JOIN Attendance a ON t.trainer_id = a.trainer_id
+      WHERE TO_CHAR(a.date, 'YYYY-MM') = ?
+    `;
+    const trainerParams = [month];
+
+    if (req.admin && req.admin.user_type === 'Trainer') {
+      trainerQuery += ` AND t.trainer_id = ?`;
+      trainerParams.push(req.admin.admin_id);
+    }
+
+    trainerQuery += ` GROUP BY t.trainer_id, t.first_name, t.last_name, t.phone ORDER BY total_visits DESC`;
+
+    if (req.admin && req.admin.user_type === 'Trainer') {
+      const [trainers] = await pool.query(trainerQuery, trainerParams);
+      return res.json({ success: true, month, count: trainers.length, data: trainers });
+    }
+
+    if (req.admin && req.admin.user_type === 'Member') {
+      const [members] = await pool.query(memberQuery, memberParams);
+      return res.json({ success: true, month, count: members.length, data: members });
+    }
+
+    // Admin View: Combined summary
+    const [members] = await pool.query(memberQuery, memberParams);
+    const [trainers] = await pool.query(trainerQuery, trainerParams);
+    const combined = [...members, ...trainers];
+
+    res.json({
+      success: true,
+      month,
+      count: combined.length,
+      data: combined,
+    });
+  } catch (error) {
+    console.error('Error fetching monthly attendance summary:', error);
     res.status(500).json({ success: false, message: error.message });
   }
 };

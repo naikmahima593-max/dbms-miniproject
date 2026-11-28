@@ -107,6 +107,10 @@ export const api = {
     return request(`/attendance${query ? `?${query}` : ''}`);
   },
   getTodayAttendance: () => request('/attendance/today'),
+  getMonthlyAttendanceSummary: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return request(`/attendance/monthly-summary${query ? `?${query}` : ''}`);
+  },
   checkIn: (data) => request('/attendance/check-in', { method: 'POST', body: JSON.stringify(data) }),
   checkOut: (id, data = {}) => request(`/attendance/check-out/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteAttendance: (id) => request(`/attendance/${id}`, { method: 'DELETE' }),
@@ -117,6 +121,10 @@ export const api = {
   getAggregatesDemo: () => request('/reports/aggregates'),
   getSubqueriesDemo: () => request('/reports/subqueries'),
   getTriggersReport: () => request('/reports/triggers'),
+  generateReport: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return request(`/reports/generate${query ? `?${query}` : ''}`);
+  },
 };
 
 export default api;

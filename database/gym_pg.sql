@@ -366,6 +366,22 @@ AFTER INSERT ON Payments
 FOR EACH ROW
 EXECUTE FUNCTION fn_after_payment_status();
 
+-- TRIGGER 5: Age Restriction Enforcement Trigger (Age >= 18)
+CREATE OR REPLACE FUNCTION fn_enforce_member_age_restriction()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.date_of_birth > (CURRENT_DATE - INTERVAL '18 years') THEN
+        RAISE EXCEPTION 'Age restriction violation: Gym members must be at least 18 years old. Provided DOB is %', NEW.date_of_birth;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_enforce_member_age
+BEFORE INSERT OR UPDATE ON Members
+FOR EACH ROW
+EXECUTE FUNCTION fn_enforce_member_age_restriction();
+
 -- =====================================================================
 -- SAMPLE DATA INSERTION (FOR TESTING & DEMONSTRATION)
 -- =====================================================================

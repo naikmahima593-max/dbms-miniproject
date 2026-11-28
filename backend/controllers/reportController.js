@@ -379,12 +379,199 @@ BEGIN
     END IF;
 END;`,
           },
+          {
+            name: 'trg_enforce_member_age',
+            type: 'BEFORE INSERT OR UPDATE ON Members',
+            role: 'Age Restriction Enforcement Trigger (Age ≥ 18)',
+            purpose: 'Enforces business rule: All members must be at least 18 years old. Aborts transaction if date_of_birth indicates under 18 years.',
+            sql: `CREATE TRIGGER trg_enforce_member_age
+BEFORE INSERT OR UPDATE ON Members
+FOR EACH ROW
+BEGIN
+    IF NEW.date_of_birth > (CURRENT_DATE - INTERVAL '18 years') THEN
+        RAISE EXCEPTION 'Age restriction violation: Gym members must be at least 18 years old.';
+    END IF;
+END;`,
+          },
         ],
         active_triggers_in_mysql: dbTriggers,
         audit_logs: auditLogs,
       },
     });
   } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// GET Objectives & Formal Report Generator
+export const generateCustomReport = async (req, res) => {
+  try {
+    const { report_type = 'monthly_attendance', month = new Date().toISOString().slice(0, 7), start_date, end_date } = req.query;
+
+    let title = '';
+    let subtitle = '';
+    let columns = [];
+    let rows = [];
+    let summary = {};
+
+    if (report_type === 'monthly_attendance') {
+      title = `Monthly Gym Attendance Audit Report (${month})`;
+      subtitle = `Complete record of gym floor attendance and member check-in frequency for the month of ${month}`;
+      columns = [
+        { key: 'attendee_name', label: 'Attendee Name' },
+        { key: 'attendee_type', label: 'Role' },
+        { key: 'phone', label: 'Contact Phone' },
+        { key: 'days_present', label: 'Days Attended' },
+        { key: 'first_visit', label: 'First Visit' },
+        { key: 'last_visit', label: 'Latest Visit' },
+      ];
+
+      const [memberData] = await pool.query(`
+        SELECT 
+          CONCAT(m.first_name, ' ', m.last_name) AS attendee_name,
+          'Member' AS attendee_type,
+          m.phone,
+          COUNT(a.attendance_id) AS days_present,
+          MIN(a.date) AS first_visit,
+          MAX(a.date) AS last_visit
+        FROM Members m
+        INNER JOIN Attendance a ON m.member_id = a.member_id
+        WHERE TO_CHAR(a.date, 'YYYY-MM') = ?
+        GROUP BY m.member_id, m.first_name, m.last_name, m.phone
+      `, [month]);
+
+      const [trainerData] = await pool.query(`
+        SELECT 
+          CONCAT('Coach ', t.first_name, ' ', t.last_name) AS attendee_name,
+          'Trainer' AS attendee_type,
+          t.phone,
+          COUNT(a.attendance_id) AS days_present,
+          MIN(a.date) AS first_visit,
+          MAX(a.date) AS last_visit
+        FROM Trainers t
+        INNER JOIN Attendance a ON t.trainer_id = a.trainer_id
+        WHERE TO_CHAR(a.date, 'YYYY-MM') = ?
+        GROUP BY t.trainer_id, t.first_name, t.last_name, t.phone
+      `, [month]);
+
+      rows = [...memberData, ...trainerData];
+      summary = {
+        total_attendees: rows.length,
+        total_gym_visits: rows.reduce((acc, r) => acc + Number(r.days_present || 0), 0),
+        report_period: month,
+      };
+    } else if (report_type === 'active_memberships') {
+      title = 'Active Subscriptions & Member Plans Ledger';
+      subtitle = 'Comprehensive audit of members, assigned gym tiers, validity periods, and coaches';
+      columns = [
+        { key: 'member_name', label: 'Member Name' },
+        { key: 'plan_name', label: 'Plan Tier' },
+        { key: 'trainer_name', label: 'Assigned Coach' },
+        { key: 'start_date', label: 'Start Date' },
+        { key: 'end_date', label: 'Expiry Date' },
+        { key: 'days_remaining', label: 'Days Remaining' },
+        { key: 'total_amount', label: 'Amount (INR)' },
+        { key: 'membership_status', label: 'Status' },
+      ];
+      const [memberships] = await pool.query('SELECT * FROM vw_active_memberships ORDER BY start_date DESC');
+      rows = memberships;
+      summary = {
+        total_active_subscriptions: rows.length,
+        total_subscription_value: rows.reduce((acc, r) => acc + Number(r.total_amount || 0), 0),
+      };
+    } else if (report_type === 'revenue_financial') {
+      title = 'Financial Transactions & Revenue Audit Report';
+      subtitle = 'Detailed accounting ledger of membership payments, verified transaction IDs, and payment methods';
+      columns = [
+        { key: 'transaction_id', label: 'Transaction ID' },
+        { key: 'member_name', label: 'Member Name' },
+        { key: 'plan_name', label: 'Plan' },
+        { key: 'amount', label: 'Amount (INR)' },
+        { key: 'payment_method', label: 'Method' },
+        { key: 'payment_date', label: 'Payment Date' },
+        { key: 'payment_status', label: 'Status' },
+      ];
+      let sql = `
+        SELECT 
+          p.transaction_id,
+          CONCAT(mem.first_name, ' ', mem.last_name) AS member_name,
+          pl.plan_name,
+          p.amount,
+          p.payment_method,
+          p.payment_date,
+          p.payment_status
+        FROM Payments p
+        INNER JOIN Members mem ON p.member_id = mem.member_id
+        INNER JOIN Memberships m ON p.membership_id = m.membership_id
+        INNER JOIN Membership_Plans pl ON m.plan_id = pl.plan_id
+        WHERE 1=1
+      `;
+      const pParams = [];
+      if (start_date) {
+        sql += ` AND p.payment_date >= ?`;
+        pParams.push(start_date);
+      }
+      if (end_date) {
+        sql += ` AND p.payment_date <= ?`;
+        pParams.push(end_date);
+      }
+      sql += ` ORDER BY p.payment_date DESC`;
+      const [payments] = await pool.query(sql, pParams);
+      rows = payments;
+      summary = {
+        total_transactions: rows.length,
+        total_revenue: rows.reduce((acc, r) => acc + Number(r.amount || 0), 0),
+      };
+    } else if (report_type === 'trainer_performance') {
+      title = 'Trainer Roster & Athlete Allocation Report';
+      subtitle = 'Overview of instructors, specialties, salary brackets, and active client loads';
+      columns = [
+        { key: 'trainer_id', label: 'ID' },
+        { key: 'trainer_name', label: 'Coach Name' },
+        { key: 'specialty', label: 'Specialization' },
+        { key: 'experience_years', label: 'Experience (Yrs)' },
+        { key: 'salary', label: 'Salary (INR)' },
+        { key: 'active_trainees', label: 'Assigned Athletes' },
+        { key: 'status', label: 'Status' },
+      ];
+      const [roster] = await pool.query('SELECT * FROM vw_trainer_roster ORDER BY active_trainees DESC');
+      rows = roster;
+      summary = {
+        total_trainers: rows.length,
+        total_athletes_coached: rows.reduce((acc, r) => acc + Number(r.active_trainees || 0), 0),
+      };
+    } else if (report_type === 'audit_security') {
+      title = 'System Security & Database Audit Log Report';
+      subtitle = 'Immutable ledger of automated actions recorded by SQL triggers and assertions';
+      columns = [
+        { key: 'log_id', label: 'Log ID' },
+        { key: 'table_name', label: 'Target Table' },
+        { key: 'action_type', label: 'Action (DML)' },
+        { key: 'record_id', label: 'Record ID' },
+        { key: 'details', label: 'Audit Details' },
+        { key: 'logged_at', label: 'Timestamp' },
+      ];
+      const [logs] = await pool.query('SELECT * FROM Audit_Log ORDER BY log_id DESC LIMIT 50');
+      rows = logs;
+      summary = {
+        total_audit_events: rows.length,
+      };
+    }
+
+    res.json({
+      success: true,
+      report: {
+        type: report_type,
+        title,
+        subtitle,
+        generated_at: new Date().toISOString(),
+        columns,
+        rows,
+        summary,
+      },
+    });
+  } catch (error) {
+    console.error('Error generating report:', error);
     res.status(500).json({ success: false, message: error.message });
   }
 };

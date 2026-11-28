@@ -326,6 +326,20 @@ END;
 //
 DELIMITER ;
 
+-- TRIGGER 5: Age Restriction Enforcement Trigger (Age >= 18)
+DELIMITER //
+CREATE TRIGGER trg_enforce_member_age
+BEFORE INSERT ON Members
+FOR EACH ROW
+BEGIN
+    IF NEW.date_of_birth > DATE_SUB(CURDATE(), INTERVAL 18 YEAR) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Age restriction violation: Member must be at least 18 years of age.';
+    END IF;
+END;
+//
+DELIMITER ;
+
 
 -- =====================================================================
 -- SAMPLE DATA INSERTION (FOR TESTING & DEMONSTRATION)

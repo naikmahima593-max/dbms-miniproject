@@ -5,6 +5,7 @@ import {
   getAggregatesDemo,
   getSubqueriesDemo,
   getTriggersAndAuditData,
+  generateCustomReport,
 } from '../controllers/reportController.js';
 import { authenticateToken } from '../middleware/auth.js';
 
@@ -17,5 +18,6 @@ router.get('/joins', getJoinsComparison);
 router.get('/aggregates', getAggregatesDemo);
 router.get('/subqueries', getSubqueriesDemo);
 router.get('/triggers', getTriggersAndAuditData);
+router.get('/generate', generateCustomReport);
 
 export default router;

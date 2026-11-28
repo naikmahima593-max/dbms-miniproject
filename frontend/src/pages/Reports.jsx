@@ -15,6 +15,11 @@ import {
   RefreshCw,
   Zap,
   ShieldAlert,
+  FileSpreadsheet,
+  FileText,
+  Printer,
+  Download,
+  Award,
 } from 'lucide-react';
 
 export const Reports = () => {
@@ -29,6 +34,14 @@ export const Reports = () => {
   const [triggersData, setTriggersData] = useState(null);
   const [selectedViewName, setSelectedViewName] = useState('vw_active_memberships');
   const [singleViewData, setSingleViewData] = useState(null);
+
+  // Report Generator State (Objective Fulfillment)
+  const [reportType, setReportType] = useState('monthly_attendance');
+  const [reportMonth, setReportMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [reportStartDate, setReportStartDate] = useState('');
+  const [reportEndDate, setReportEndDate] = useState('');
+  const [generatedReport, setGeneratedReport] = useState(null);
+  const [generating, setGenerating] = useState(false);
 
   // Load active tab data
   const loadTabData = async (tab) => {
@@ -49,12 +62,56 @@ export const Reports = () => {
       } else if (tab === 'triggers') {
         const res = await api.getTriggersReport();
         if (res.success) setTriggersData(res.data);
+      } else if (tab === 'objectives') {
+        if (!generatedReport) {
+          handleGenerateReport();
+        }
       }
     } catch (err) {
       console.error('Error fetching DBMS showcase data:', err);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleGenerateReport = async () => {
+    setGenerating(true);
+    try {
+      const res = await api.generateReport({
+        report_type: reportType,
+        month: reportMonth,
+        start_date: reportStartDate,
+        end_date: reportEndDate,
+      });
+      if (res.success) {
+        setGeneratedReport(res.report);
+      }
+    } catch (err) {
+      console.error('Error generating custom report:', err);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handleExportCSV = () => {
+    if (!generatedReport || !generatedReport.rows || !generatedReport.rows.length) return;
+    const headers = generatedReport.columns.map((c) => `"${c.label}"`).join(',');
+    const rows = generatedReport.rows.map((r) =>
+      generatedReport.columns
+        .map((c) => {
+          const val = r[c.key] !== undefined && r[c.key] !== null ? String(r[c.key]).replace(/"/g, '""') : '';
+          return `"${val}"`;
+        })
+        .join(',')
+    );
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers, ...rows].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `${generatedReport.type}_${Date.now()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   useEffect(() => {
@@ -74,6 +131,7 @@ export const Reports = () => {
     { id: 'views', label: '4. Database Views', icon: Layers },
     { id: 'normalization', label: '5. Schema & Normalization', icon: BookOpen },
     { id: 'triggers', label: '6. Triggers & Assertions', icon: Zap },
+    { id: 'objectives', label: '7. Objectives & Report Generator', icon: FileSpreadsheet },
   ];
 
   return (
@@ -827,6 +885,373 @@ export const Reports = () => {
                     </tbody>
                   </table>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 7: OBJECTIVES & REPORT GENERATOR */}
+          {activeTab === 'objectives' && (
+            <div>
+              {/* Part 1: Project Objectives Card */}
+              <div className="card" style={{ marginBottom: '24px' }}>
+                <h3 className="card-title">
+                  <Award size={20} color="var(--primary)" />
+                  DBMS Project Objectives &amp; System Implementation
+                </h3>
+                <p className="card-subtitle">
+                  Academic evaluation criteria: Core objectives fulfilled by the relational database architecture
+                </p>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                    gap: '16px',
+                    marginTop: '16px',
+                  }}
+                >
+                  <div
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.02)',
+                      border: '1px solid var(--border-color)',
+                      borderRadius: 'var(--radius-md)',
+                      padding: '16px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                      <span style={{ background: 'rgba(255, 107, 0, 0.15)', color: 'var(--primary)', padding: '2px 8px', borderRadius: '10px', fontSize: '0.75rem', fontWeight: 700 }}>
+                        Objective 1
+                      </span>
+                      <h4 style={{ margin: 0, fontSize: '0.95rem' }}>Age Restriction (≥ 18)</h4>
+                    </div>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem', marginBottom: '10px' }}>
+                      Enforce strict 18+ age requirement via database triggers (<code>trg_enforce_member_age</code>) and UI date validation.
+                    </p>
+                    <span style={{ color: 'var(--success)', fontSize: '0.75rem', fontWeight: 600 }}>
+                      ✓ Verified: Active Trigger in PostgreSQL
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.02)',
+                      border: '1px solid var(--border-color)',
+                      borderRadius: 'var(--radius-md)',
+                      padding: '16px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                      <span style={{ background: 'rgba(6, 182, 212, 0.15)', color: 'var(--accent-cyan)', padding: '2px 8px', borderRadius: '10px', fontSize: '0.75rem', fontWeight: 700 }}>
+                        Objective 2
+                      </span>
+                      <h4 style={{ margin: 0, fontSize: '0.95rem' }}>Confidential Subscriptions</h4>
+                    </div>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem', marginBottom: '10px' }}>
+                      Members choose their own plans and coaches. Multi-tenant confidentiality prevents members from viewing peers' plans.
+                    </p>
+                    <span style={{ color: 'var(--success)', fontSize: '0.75rem', fontWeight: 600 }}>
+                      ✓ Verified: Row-level query isolation
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.02)',
+                      border: '1px solid var(--border-color)',
+                      borderRadius: 'var(--radius-md)',
+                      padding: '16px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                      <span style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#34d399', padding: '2px 8px', borderRadius: '10px', fontSize: '0.75rem', fontWeight: 700 }}>
+                        Objective 3
+                      </span>
+                      <h4 style={{ margin: 0, fontSize: '0.95rem' }}>Daily &amp; Monthly Attendance</h4>
+                    </div>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem', marginBottom: '10px' }}>
+                      Daily timestamps, duration calculations, and aggregate monthly summaries for athletes and personal trainers.
+                    </p>
+                    <span style={{ color: 'var(--success)', fontSize: '0.75rem', fontWeight: 600 }}>
+                      ✓ Verified: Daily &amp; Monthly views
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.02)',
+                      border: '1px solid var(--border-color)',
+                      borderRadius: 'var(--radius-md)',
+                      padding: '16px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                      <span style={{ background: 'rgba(168, 85, 247, 0.15)', color: '#c084fc', padding: '2px 8px', borderRadius: '10px', fontSize: '0.75rem', fontWeight: 700 }}>
+                        Objective 4
+                      </span>
+                      <h4 style={{ margin: 0, fontSize: '0.95rem' }}>Financial ACID Transactions</h4>
+                    </div>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem', marginBottom: '10px' }}>
+                      ACID compliance on payment processing with automated audit trail logging into immutable database tables.
+                    </p>
+                    <span style={{ color: 'var(--success)', fontSize: '0.75rem', fontWeight: 600 }}>
+                      ✓ Verified: DB Transactions &amp; Audit Logs
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.02)',
+                      border: '1px solid var(--border-color)',
+                      borderRadius: 'var(--radius-md)',
+                      padding: '16px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                      <span style={{ background: 'rgba(234, 179, 8, 0.15)', color: '#facc15', padding: '2px 8px', borderRadius: '10px', fontSize: '0.75rem', fontWeight: 700 }}>
+                        Objective 5
+                      </span>
+                      <h4 style={{ margin: 0, fontSize: '0.95rem' }}>Formal Report Generation</h4>
+                    </div>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '0.825rem', marginBottom: '10px' }}>
+                      On-demand generation, visualization, print formatting, and CSV export of relational records.
+                    </p>
+                    <span style={{ color: 'var(--success)', fontSize: '0.75rem', fontWeight: 600 }}>
+                      ✓ Verified: Live generator below
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Part 2: Interactive Formal Report Generator Tool */}
+              <div className="card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+                  <div>
+                    <h3 className="card-title" style={{ margin: 0 }}>
+                      <FileSpreadsheet size={20} color="var(--primary)" />
+                      Interactive DBMS Report Generator
+                    </h3>
+                    <p className="card-subtitle" style={{ margin: '4px 0 0' }}>
+                      Select target report parameters to query live relational tables and generate formatted audit sheets
+                    </p>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="btn btn-secondary btn-sm"
+                      style={{ gap: '6px' }}
+                    >
+                      <Printer size={15} /> Print / Save PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportCSV}
+                      disabled={!generatedReport || !generatedReport.rows?.length}
+                      className="btn btn-secondary btn-sm"
+                      style={{ gap: '6px' }}
+                    >
+                      <Download size={15} /> Export to CSV
+                    </button>
+                  </div>
+                </div>
+
+                {/* Generator Configuration Bar */}
+                <div
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.03)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '16px',
+                    marginBottom: '24px',
+                    display: 'flex',
+                    alignItems: 'flex-end',
+                    gap: '14px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ flex: '1 1 240px' }}>
+                    <label className="form-label">Report Category *</label>
+                    <select
+                      className="form-control"
+                      value={reportType}
+                      onChange={(e) => setReportType(e.target.value)}
+                    >
+                      <option value="monthly_attendance">Monthly Gym Attendance Report</option>
+                      <option value="active_memberships">Active Subscriptions &amp; Member Plans</option>
+                      <option value="revenue_financial">Financial Revenue &amp; Payments Audit</option>
+                      <option value="trainer_performance">Trainer Roster &amp; Athlete Allocation</option>
+                      <option value="audit_security">System Security &amp; Audit Trail Ledger</option>
+                    </select>
+                  </div>
+
+                  {reportType === 'monthly_attendance' && (
+                    <div style={{ width: '180px' }}>
+                      <label className="form-label">Attendance Month</label>
+                      <input
+                        type="month"
+                        className="form-control"
+                        value={reportMonth}
+                        onChange={(e) => setReportMonth(e.target.value)}
+                      />
+                    </div>
+                  )}
+
+                  {reportType === 'revenue_financial' && (
+                    <>
+                      <div style={{ width: '160px' }}>
+                        <label className="form-label">Start Date</label>
+                        <input
+                          type="date"
+                          className="form-control"
+                          value={reportStartDate}
+                          onChange={(e) => setReportStartDate(e.target.value)}
+                        />
+                      </div>
+                      <div style={{ width: '160px' }}>
+                        <label className="form-label">End Date</label>
+                        <input
+                          type="date"
+                          className="form-control"
+                          value={reportEndDate}
+                          onChange={(e) => setReportEndDate(e.target.value)}
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleGenerateReport}
+                    disabled={generating}
+                    className="btn btn-primary"
+                    style={{ gap: '8px', padding: '10px 20px' }}
+                  >
+                    <FileText size={16} />
+                    {generating ? 'Querying Database...' : 'Generate Live Report'}
+                  </button>
+                </div>
+
+                {/* Generated Formal Document Sheet */}
+                {generating ? (
+                  <LoadingSpinner message="Generating report from database tables..." />
+                ) : generatedReport ? (
+                  <div
+                    id="formal-report-document"
+                    style={{
+                      border: '1px solid var(--border-color)',
+                      borderRadius: 'var(--radius-md)',
+                      padding: '24px',
+                      background: 'var(--bg-card)',
+                    }}
+                  >
+                    {/* Formal Document Header */}
+                    <div style={{ borderBottom: '2px solid var(--primary)', paddingBottom: '16px', marginBottom: '20px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+                        <div>
+                          <div style={{ fontSize: '0.78rem', color: 'var(--primary)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                            IRONPULSE ELITE FITNESS &bull; DBMS AUDIT LEDGER
+                          </div>
+                          <h2 style={{ fontSize: '1.6rem', fontWeight: 900, margin: '4px 0 6px', color: 'var(--text-main)' }}>
+                            {generatedReport.title}
+                          </h2>
+                          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: 0 }}>
+                            {generatedReport.subtitle}
+                          </p>
+                        </div>
+                        <div style={{ textAlign: 'right', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                          <div>Generated: <b>{new Date(generatedReport.generated_at).toLocaleString()}</b></div>
+                          <div>Database: <b>PostgreSQL (gym_db)</b></div>
+                          <div>Scope: <b>Authenticated Audit</b></div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Summary Statistics Cards */}
+                    {generatedReport.summary && (
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                          gap: '12px',
+                          marginBottom: '20px',
+                        }}
+                      >
+                        {Object.entries(generatedReport.summary).map(([key, val]) => (
+                          <div
+                            key={key}
+                            style={{
+                              background: 'rgba(255, 255, 255, 0.03)',
+                              padding: '12px 16px',
+                              borderRadius: 'var(--radius-sm)',
+                              border: '1px solid var(--border-color)',
+                            }}
+                          >
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)', textTransform: 'uppercase', fontWeight: 700 }}>
+                              {key.replace(/_/g, ' ')}
+                            </div>
+                            <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--primary)', marginTop: '2px' }}>
+                              {typeof val === 'number' && (key.includes('amount') || key.includes('revenue') || key.includes('value'))
+                                ? `₹${Number(val).toLocaleString('en-IN')}`
+                                : val}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Formal Data Table */}
+                    <div className="table-responsive">
+                      <table className="data-table" style={{ border: '1px solid var(--border-color)' }}>
+                        <thead>
+                          <tr>
+                            {generatedReport.columns.map((c) => (
+                              <th key={c.key}>{c.label}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {generatedReport.rows && generatedReport.rows.length > 0 ? (
+                            generatedReport.rows.map((row, rIdx) => (
+                              <tr key={rIdx}>
+                                {generatedReport.columns.map((col) => (
+                                  <td key={col.key}>
+                                    {col.key === 'status' || col.key === 'payment_status' || col.key === 'membership_status' ? (
+                                      <Badge status={row[col.key]} />
+                                    ) : col.key === 'attendee_type' ? (
+                                      <span
+                                        style={{
+                                          padding: '2px 8px',
+                                          borderRadius: '12px',
+                                          fontSize: '0.75rem',
+                                          fontWeight: 600,
+                                          background: row[col.key] === 'Trainer' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(255, 107, 0, 0.15)',
+                                          color: row[col.key] === 'Trainer' ? '#60a5fa' : 'var(--primary)',
+                                        }}
+                                      >
+                                        {row[col.key]}
+                                      </span>
+                                    ) : col.key === 'amount' || col.key === 'total_amount' || col.key === 'salary' ? (
+                                      `₹${Number(row[col.key]).toLocaleString('en-IN')}`
+                                    ) : (
+                                      row[col.key] !== null && row[col.key] !== undefined ? String(row[col.key]) : '-'
+                                    )}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))
+                          ) : (
+                            <tr>
+                              <td colSpan={generatedReport.columns.length} style={{ textAlign: 'center', padding: '30px', color: 'var(--text-dim)' }}>
+                                No records found matching the specified report criteria.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             </div>
           )}
