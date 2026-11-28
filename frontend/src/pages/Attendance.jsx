@@ -12,8 +12,8 @@ import {
   AlertCircle,
   Trash2,
   RefreshCw,
-  Shield,
   Dumbbell,
+  UserCheck,
 } from 'lucide-react';
 
 export const Attendance = () => {
@@ -49,7 +49,7 @@ export const Attendance = () => {
     loadData();
   }, [selectedDate]);
 
-  // Handle Member Quick Check-In
+  // Handle Quick Check-In (Members & Trainers only)
   const handleCheckIn = async (e) => {
     e.preventDefault();
     setCheckingIn(true);
@@ -58,8 +58,8 @@ export const Attendance = () => {
 
     try {
       const res = await api.checkIn({
-        member_id: parseInt(admin?.admin_id, 10),
         date: selectedDate,
+        member_id: isMember ? parseInt(admin?.admin_id, 10) : undefined,
       });
 
       if (res.success) {
@@ -74,14 +74,14 @@ export const Attendance = () => {
     }
   };
 
-  // Handle Member Check-Out
+  // Handle Quick Check-Out (Members & Trainers only)
   const handleCheckOut = async (attendanceId) => {
     try {
       setCheckingOut(true);
       setActionError('');
       const res = await api.checkOut(attendanceId);
       if (res.success) {
-        setActionSuccess('Check-out timestamp recorded! Great workout!');
+        setActionSuccess('Check-out timestamp recorded successfully!');
         setTimeout(() => setActionSuccess(''), 4000);
         const refreshed = await api.getAttendance({ date: selectedDate });
         if (refreshed.success) setAttendanceList(refreshed.data);
@@ -106,20 +106,28 @@ export const Attendance = () => {
     }
   };
 
-  // Active workout on selected date across gym (where check_out_time is null)
+  // Total active attendance entries across gym on selected date without checkout
   const activeWorkoutCount = attendanceList.filter((a) => !a.check_out_time).length;
 
-  // Active workout session specifically for this logged-in member
+  // Active workout/shift session specifically for this logged-in member or trainer
   const myActiveSession = isMember
     ? attendanceList.find(
         (a) => String(a.member_id) === String(admin?.admin_id) && !a.check_out_time
       )
+    : isTrainer
+    ? attendanceList.find(
+        (a) => String(a.trainer_id) === String(admin?.admin_id) && !a.check_out_time
+      )
     : null;
 
-  // Completed workout session today for this logged-in member
+  // Completed workout/shift session today for this logged-in member or trainer
   const myCompletedSession = isMember
     ? attendanceList.find(
         (a) => String(a.member_id) === String(admin?.admin_id) && a.check_out_time
+      )
+    : isTrainer
+    ? attendanceList.find(
+        (a) => String(a.trainer_id) === String(admin?.admin_id) && a.check_out_time
       )
     : null;
 
@@ -130,8 +138,8 @@ export const Attendance = () => {
           <h1 className="page-title">Attendance Tracking</h1>
           <p className="page-subtitle">
             {isAdmin
-              ? 'Real-time gym floor occupancy telemetry and member attendance records'
-              : 'Record and manage your daily workout check-in and check-out timestamps'}
+              ? 'Real-time gym floor occupancy telemetry and member & trainer attendance records'
+              : 'Record and punch your daily gym check-in and check-out timestamps'}
           </p>
         </div>
 
@@ -180,8 +188,8 @@ export const Attendance = () => {
         </div>
       )}
 
-      {/* MEMBER VIEW: Personal Punch Station ONLY */}
-      {isMember && (
+      {/* MEMBER & TRAINER VIEW: Personal Punch Station ONLY */}
+      {(isMember || isTrainer) && (
         <div style={{ maxWidth: '600px', margin: '0 auto 30px' }}>
           <div className="card">
             {myActiveSession ? (
@@ -189,7 +197,7 @@ export const Attendance = () => {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
                   <h3 className="card-title" style={{ margin: 0 }}>
                     <Dumbbell size={20} color="var(--success)" />
-                    Active Workout In Progress
+                    {isTrainer ? 'Active Trainer Shift In Progress' : 'Active Workout In Progress'}
                   </h3>
                   <span
                     style={{
@@ -215,8 +223,10 @@ export const Attendance = () => {
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Athlete</span>
-                    <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{admin?.full_name}</span>
+                    <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Attendee</span>
+                    <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>
+                      {admin?.full_name} ({admin?.role || admin?.user_type})
+                    </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Date</span>
@@ -238,7 +248,9 @@ export const Attendance = () => {
                   style={{ width: '100%', justifyContent: 'center', gap: '8px', padding: '12px' }}
                 >
                   <LogOut size={18} />
-                  {checkingOut ? 'Recording Check-Out...' : 'Punch Out (Finish Workout)'}
+                  {checkingOut
+                    ? 'Recording Check-Out...'
+                    : `Punch Out (${isTrainer ? 'Finish Shift' : 'Finish Workout'})`}
                 </button>
               </div>
             ) : myCompletedSession ? (
@@ -246,7 +258,7 @@ export const Attendance = () => {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
                   <h3 className="card-title" style={{ margin: 0 }}>
                     <CheckCircle2 size={20} color="var(--success)" />
-                    Today's Workout Complete
+                    Today's Session Complete
                   </h3>
                   <span
                     style={{
@@ -303,15 +315,17 @@ export const Attendance = () => {
               <div>
                 <h3 className="card-title">
                   <LogIn size={20} color="var(--primary)" />
-                  My Attendance Check-In Station
+                  My Attendance Punch Station
                 </h3>
                 <p className="card-subtitle">
-                  Punch in your attendance upon arriving at the gym floor
+                  {isTrainer
+                    ? 'Punch in your trainer shift attendance upon arriving at the gym'
+                    : 'Punch in your workout attendance upon arriving at the gym floor'}
                 </p>
 
                 <form onSubmit={handleCheckIn}>
                   <div className="form-group">
-                    <label className="form-label">Athlete Name</label>
+                    <label className="form-label">{isTrainer ? 'Trainer Name' : 'Athlete Name'}</label>
                     <input
                       type="text"
                       className="form-control"
@@ -347,38 +361,10 @@ export const Attendance = () => {
         </div>
       )}
 
-      {/* TRAINER VIEW: Clean Notice ONLY */}
-      {isTrainer && (
-        <div style={{ maxWidth: '600px', margin: '0 auto 30px' }}>
-          <div className="card" style={{ textAlign: 'center', padding: '36px 24px' }}>
-            <div
-              style={{
-                width: 56,
-                height: 56,
-                borderRadius: '50%',
-                background: 'rgba(255, 107, 0, 0.1)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 16px',
-              }}
-            >
-              <Shield size={28} color="var(--primary)" />
-            </div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '8px' }}>
-              Trainer Attendance Access
-            </h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', maxWidth: '420px', margin: '0 auto' }}>
-              Global attendance registers and floor telemetry are restricted to Gym Administrators. To view your assigned clients, visit <b>My Athletes</b>.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* ADMIN VIEW: Display Box of Athletes & Down Box Table ONLY for Admin */}
+      {/* ADMIN VIEW: Display Box of Attendees & Down Box Table ONLY for Admin */}
       {isAdmin && (
         <>
-          {/* Display box of number of athletes */}
+          {/* Display box of number of active attendees */}
           <div
             className="card"
             style={{
@@ -399,7 +385,7 @@ export const Attendance = () => {
 
               <div style={{ margin: '18px 0' }}>
                 <h2 style={{ fontSize: '2.4rem', fontWeight: 900, color: 'var(--text-main)', letterSpacing: '-0.02em' }}>
-                  {activeWorkoutCount} Athletes
+                  {activeWorkoutCount} Active
                 </h2>
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
                   Currently inside the gym on selected date without checkout
@@ -435,7 +421,7 @@ export const Attendance = () => {
             ) : attendanceList.length === 0 ? (
               <EmptyState
                 title={`No check-ins on ${selectedDate}`}
-                description="Members will appear here once they punch in their attendance upon arrival."
+                description="Members and trainers will appear here once they punch in their attendance upon arrival."
               />
             ) : (
               <div className="table-responsive">
@@ -443,11 +429,12 @@ export const Attendance = () => {
                   <thead>
                     <tr>
                       <th>ID</th>
-                      <th>Member Name</th>
+                      <th>Attendee Name</th>
+                      <th>Role</th>
                       <th>Contact</th>
                       <th>Check-In Time</th>
                       <th>Check-Out Time</th>
-                      <th>Workout Duration</th>
+                      <th>Duration</th>
                       <th>Status</th>
                       <th style={{ textAlign: 'right' }}>Actions</th>
                     </tr>
@@ -460,6 +447,20 @@ export const Attendance = () => {
                         </td>
                         <td>
                           <div style={{ fontWeight: 700 }}>{att.member_name}</div>
+                        </td>
+                        <td>
+                          <span
+                            style={{
+                              padding: '2px 8px',
+                              borderRadius: '12px',
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                              background: att.attendee_type === 'Trainer' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(255, 107, 0, 0.15)',
+                              color: att.attendee_type === 'Trainer' ? '#60a5fa' : 'var(--primary)',
+                            }}
+                          >
+                            {att.attendee_type || (att.trainer_id ? 'Trainer' : 'Member')}
+                          </span>
                         </td>
                         <td style={{ fontSize: '0.825rem', color: 'var(--text-muted)' }}>
                           {att.member_phone}

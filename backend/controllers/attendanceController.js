@@ -1,6 +1,6 @@
 import { pool } from '../config/db.js';
 
-// GET all attendance records with member details
+// GET all attendance records with member and trainer details
 export const getAllAttendance = async (req, res) => {
   try {
     const { date, member_id, status } = req.query;
@@ -9,9 +9,18 @@ export const getAllAttendance = async (req, res) => {
       SELECT 
         a.attendance_id,
         a.member_id,
-        CONCAT(mem.first_name, ' ', mem.last_name) AS member_name,
-        mem.phone AS member_phone,
-        mem.email AS member_email,
+        a.trainer_id,
+        COALESCE(
+          CONCAT(mem.first_name, ' ', mem.last_name),
+          CONCAT(t.first_name, ' ', t.last_name)
+        ) AS attendee_name,
+        COALESCE(
+          CONCAT(mem.first_name, ' ', mem.last_name),
+          CONCAT('Coach ', t.first_name, ' ', t.last_name)
+        ) AS member_name,
+        COALESCE(mem.phone, t.phone) AS member_phone,
+        COALESCE(mem.email, t.email) AS member_email,
+        CASE WHEN a.trainer_id IS NOT NULL THEN 'Trainer' ELSE 'Member' END AS attendee_type,
         a.date,
         a.check_in_time,
         a.check_out_time,
@@ -19,7 +28,8 @@ export const getAllAttendance = async (req, res) => {
         a.status,
         a.created_at
       FROM Attendance a
-      INNER JOIN Members mem ON a.member_id = mem.member_id
+      LEFT JOIN Members mem ON a.member_id = mem.member_id
+      LEFT JOIN Trainers t ON a.trainer_id = t.trainer_id
       WHERE 1=1
     `;
     const params = [];
@@ -29,9 +39,12 @@ export const getAllAttendance = async (req, res) => {
       params.push(date);
     }
 
-    // Privacy Protection: Members only see their own attendance logs
+    // Role-based visibility
     if (req.admin && req.admin.user_type === 'Member') {
       query += ` AND a.member_id = ?`;
+      params.push(req.admin.admin_id);
+    } else if (req.admin && req.admin.user_type === 'Trainer') {
+      query += ` AND a.trainer_id = ?`;
       params.push(req.admin.admin_id);
     } else if (member_id) {
       query += ` AND a.member_id = ?`;
@@ -60,8 +73,13 @@ export const getTodayAttendance = async (req, res) => {
       SELECT 
         a.attendance_id,
         a.member_id,
-        CONCAT(mem.first_name, ' ', mem.last_name) AS member_name,
-        mem.phone AS member_phone,
+        a.trainer_id,
+        COALESCE(
+          CONCAT(mem.first_name, ' ', mem.last_name),
+          CONCAT('Coach ', t.first_name, ' ', t.last_name)
+        ) AS member_name,
+        COALESCE(mem.phone, t.phone) AS member_phone,
+        CASE WHEN a.trainer_id IS NOT NULL THEN 'Trainer' ELSE 'Member' END AS attendee_type,
         p.plan_name,
         a.date,
         a.check_in_time,
@@ -69,7 +87,8 @@ export const getTodayAttendance = async (req, res) => {
         TIMEDIFF(a.check_out_time, a.check_in_time) AS duration,
         a.status
       FROM Attendance a
-      INNER JOIN Members mem ON a.member_id = mem.member_id
+      LEFT JOIN Members mem ON a.member_id = mem.member_id
+      LEFT JOIN Trainers t ON a.trainer_id = t.trainer_id
       LEFT JOIN Memberships m ON mem.member_id = m.member_id AND m.status = 'Active'
       LEFT JOIN Membership_Plans p ON m.plan_id = p.plan_id
       WHERE a.date = CURDATE()
@@ -82,24 +101,69 @@ export const getTodayAttendance = async (req, res) => {
   }
 };
 
-// POST member check-in
+// POST check-in (Only for Members and Trainers)
 export const checkInMember = async (req, res) => {
   try {
-    // Anti-Forgery Security Check: Admins cannot punch attendance for members
+    // Anti-Forgery Security Check: Admins cannot punch attendance
     if (req.admin && req.admin.user_type === 'Admin') {
       return res.status(403).json({
         success: false,
-        message: 'Attendance forgery prevention: Administrators cannot manually punch attendance for users. Members must record their own attendance upon arrival.',
+        message: 'Attendance forgery prevention: Administrators cannot punch attendance. Only members and trainers can record their own attendance.',
       });
     }
 
-    let targetMemberId = req.body.member_id;
-    if (req.admin && req.admin.user_type === 'Member') {
-      targetMemberId = req.admin.admin_id; // locked to member themselves
+    const { date, check_in_time } = req.body;
+    const attendanceDate = date || new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const checkInSqlTime = check_in_time || now.toTimeString().split(' ')[0];
+
+    // CASE 1: Trainer Check-In
+    if (req.admin && req.admin.user_type === 'Trainer') {
+      const trainer_id = req.admin.admin_id;
+
+      // 1. Verify Trainer exists
+      const [trainerRows] = await pool.query(
+        'SELECT trainer_id, first_name, last_name, status FROM Trainers WHERE trainer_id = ?',
+        [trainer_id]
+      );
+
+      if (trainerRows.length === 0) {
+        return res.status(404).json({ success: false, message: 'Trainer does not exist.' });
+      }
+
+      const trainer = trainerRows[0];
+
+      // 2. Check if already checked in today without checkout
+      const [alreadyIn] = await pool.query(
+        'SELECT attendance_id, check_in_time FROM Attendance WHERE trainer_id = ? AND date = ? AND check_out_time IS NULL',
+        [trainer_id, attendanceDate]
+      );
+
+      if (alreadyIn.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: `Coach ${trainer.first_name} is already checked in at ${alreadyIn[0].check_in_time}. Please punch out first.`,
+        });
+      }
+
+      // 3. Record attendance for trainer
+      const [result] = await pool.query(`
+        INSERT INTO Attendance (trainer_id, date, check_in_time, status)
+        VALUES (?, ?, ?, 'Present')
+      `, [trainer_id, attendanceDate, checkInSqlTime]);
+
+      return res.status(201).json({
+        success: true,
+        message: `Attendance punch-in recorded for Coach ${trainer.first_name} ${trainer.last_name}!`,
+        attendance_id: result.insertId,
+      });
     }
 
-    const { date, check_in_time } = req.body;
-    const member_id = targetMemberId;
+    // CASE 2: Member Check-In
+    let member_id = req.body.member_id;
+    if (req.admin && req.admin.user_type === 'Member') {
+      member_id = req.admin.admin_id; // locked to member themselves
+    }
 
     if (!member_id) {
       return res.status(400).json({ success: false, message: 'Member ID is required.' });
@@ -126,7 +190,6 @@ export const checkInMember = async (req, res) => {
     const hasActivePlan = membershipRows.length > 0;
 
     // 3. Check if member is already checked in today without checking out
-    const attendanceDate = date || new Date().toISOString().slice(0, 10);
     const [alreadyIn] = await pool.query(
       'SELECT attendance_id, check_in_time FROM Attendance WHERE member_id = ? AND date = ? AND check_out_time IS NULL',
       [member_id, attendanceDate]
@@ -140,14 +203,6 @@ export const checkInMember = async (req, res) => {
     }
 
     // 4. Perform check-in
-    let checkInSqlTime;
-    if (check_in_time) {
-      checkInSqlTime = check_in_time;
-    } else {
-      const now = new Date();
-      checkInSqlTime = now.toTimeString().split(' ')[0];
-    }
-
     const [result] = await pool.query(`
       INSERT INTO Attendance (member_id, date, check_in_time, status)
       VALUES (?, ?, ?, 'Present')
@@ -165,22 +220,22 @@ export const checkInMember = async (req, res) => {
   }
 };
 
-// POST member check-out
+// POST check-out (Only for Members and Trainers)
 export const checkOutMember = async (req, res) => {
   try {
     const { id } = req.params;
     const { check_out_time } = req.body;
 
-    // Anti-Forgery Security Check: Admins cannot punch check-out for members
+    // Anti-Forgery Security Check: Admins cannot punch check-out
     if (req.admin && req.admin.user_type === 'Admin') {
       return res.status(403).json({
         success: false,
-        message: 'Attendance forgery prevention: Administrators cannot punch check-out timestamps for users.',
+        message: 'Attendance forgery prevention: Administrators cannot punch check-out timestamps.',
       });
     }
 
     const [rows] = await pool.query(
-      'SELECT attendance_id, member_id, check_in_time, check_out_time FROM Attendance WHERE attendance_id = ?',
+      'SELECT attendance_id, member_id, trainer_id, check_in_time, check_out_time FROM Attendance WHERE attendance_id = ?',
       [id]
     );
 
@@ -188,24 +243,32 @@ export const checkOutMember = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Attendance record not found.' });
     }
 
-    if (req.admin && req.admin.user_type === 'Member' && String(rows[0].member_id) !== String(req.admin.admin_id)) {
+    const record = rows[0];
+
+    // Ownership verification
+    if (req.admin && req.admin.user_type === 'Member' && String(record.member_id) !== String(req.admin.admin_id)) {
       return res.status(403).json({
         success: false,
         message: 'Access denied: You can only check out of your own attendance session.',
       });
     }
 
-    if (rows[0].check_out_time) {
-      return res.status(400).json({
+    if (req.admin && req.admin.user_type === 'Trainer' && String(record.trainer_id) !== String(req.admin.admin_id)) {
+      return res.status(403).json({
         success: false,
-        message: `Member was already checked out at ${rows[0].check_out_time}.`,
+        message: 'Access denied: You can only check out of your own trainer session.',
       });
     }
 
-    let checkOutSqlTime;
-    if (check_out_time) {
-      checkOutSqlTime = check_out_time;
-    } else {
+    if (record.check_out_time) {
+      return res.status(400).json({
+        success: false,
+        message: `Already checked out at ${record.check_out_time}.`,
+      });
+    }
+
+    let checkOutSqlTime = check_out_time;
+    if (!checkOutSqlTime) {
       const now = new Date();
       checkOutSqlTime = now.toTimeString().split(' ')[0];
     }
@@ -226,7 +289,7 @@ export const checkOutMember = async (req, res) => {
   }
 };
 
-// DELETE attendance record
+// DELETE attendance record (Admin only)
 export const deleteAttendance = async (req, res) => {
   try {
     const { id } = req.params;

@@ -185,14 +185,17 @@ CREATE TABLE Payments (
 -- =====================================================================
 CREATE TABLE Attendance (
     attendance_id SERIAL PRIMARY KEY,
-    member_id INT NOT NULL,
+    member_id INT NULL,
+    trainer_id INT NULL,
     date DATE NOT NULL,
     check_in_time TIME NOT NULL,
     check_out_time TIME NULL,
     status VARCHAR(20) DEFAULT 'Present' CHECK (status IN ('Present', 'Late', 'Half-Day')),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_attendance_member FOREIGN KEY (member_id) 
-        REFERENCES Members(member_id) ON DELETE CASCADE
+        REFERENCES Members(member_id) ON DELETE CASCADE,
+    CONSTRAINT fk_attendance_trainer FOREIGN KEY (trainer_id) 
+        REFERENCES Trainers(trainer_id) ON DELETE CASCADE
 );
 
 -- =====================================================================
