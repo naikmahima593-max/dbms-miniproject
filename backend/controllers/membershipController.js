@@ -186,6 +186,31 @@ export const assignMembership = async (req, res) => {
     startDateObj.setMonth(startDateObj.getMonth() + plan.duration_months);
     const calculated_end_date = startDateObj.toISOString().split('T')[0];
 
+    // Single Coach Constraint Enforcement:
+    // A member must remain assigned to a single coach until their active subscription ends
+    const [activeWithTrainer] = await connection.query(`
+      SELECT m.membership_id, m.trainer_id, m.end_date,
+             CONCAT(t.first_name, ' ', t.last_name) AS trainer_name
+      FROM Memberships m
+      LEFT JOIN Trainers t ON m.trainer_id = t.trainer_id
+      WHERE m.member_id = ?
+        AND m.status = 'Active'
+        AND m.end_date >= CURRENT_DATE
+        AND m.trainer_id IS NOT NULL
+      ORDER BY m.end_date DESC
+      LIMIT 1
+    `, [member_id]);
+
+    if (activeWithTrainer.length > 0) {
+      const assignedCoach = activeWithTrainer[0];
+      if (trainer_id && String(trainer_id) !== String(assignedCoach.trainer_id)) {
+        return res.status(400).json({
+          success: false,
+          message: `Single Coach Constraint: You are currently assigned to Coach ${assignedCoach.trainer_name} until your subscription ends on ${assignedCoach.end_date}. Members must remain assigned to their single coach until that subscription ends.`,
+        });
+      }
+    }
+
     // 3. Begin ACID Transaction
     await connection.beginTransaction();
 

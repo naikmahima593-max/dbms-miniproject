@@ -33,11 +33,17 @@ export const Sidebar = ({ isOpen, onClose }) => {
   ];
 
   // Role-based navigation filtering:
-  // - Trainers: hide Dashboard, Trainers directory, and Payments
+  // - Trainers: hide Dashboard, Trainers directory, Payments, and Membership Plans
   // - Members: hide Dashboard and Members directory
   const navItems = allNavItems.filter((item) => {
     if (isTrainer) {
-      if (item.to === '/' || item.to === '/trainers' || item.to === '/payments') return false;
+      if (
+        item.to === '/' ||
+        item.to === '/trainers' ||
+        item.to === '/payments' ||
+        item.to === '/plans'
+      )
+        return false;
     }
     if (isMember) {
       if (item.to === '/' || item.to === '/members') return false;

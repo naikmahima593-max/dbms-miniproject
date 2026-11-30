@@ -63,7 +63,10 @@ const ProtectedLayout = () => {
               path="/trainers"
               element={isTrainer ? <Navigate to="/attendance" replace /> : <Trainers />}
             />
-            <Route path="/plans" element={<Plans />} />
+            <Route
+              path="/plans"
+              element={isTrainer ? <Navigate to="/attendance" replace /> : <Plans />}
+            />
             <Route path="/assign-membership" element={<AssignMembership />} />
             <Route
               path="/payments"

@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import Badge from '../components/Badge';
+import Modal from '../components/Modal';
 import LoadingSpinner from '../components/LoadingSpinner';
 import EmptyState from '../components/EmptyState';
 import {
@@ -39,6 +41,10 @@ export const Attendance = () => {
   const [checkingOut, setCheckingOut] = useState(false);
   const [actionSuccess, setActionSuccess] = useState('');
   const [actionError, setActionError] = useState('');
+
+  const navigate = useNavigate();
+  const [showExpiredModal, setShowExpiredModal] = useState(false);
+  const [expiredModalMsg, setExpiredModalMsg] = useState('');
 
   const loadData = async () => {
     try {
@@ -104,9 +110,20 @@ export const Attendance = () => {
   // Handle Quick Check-In (Members & Trainers only)
   const handleCheckIn = async (e) => {
     e.preventDefault();
-    setCheckingIn(true);
     setActionError('');
     setActionSuccess('');
+
+    // Pre-check: If member tries to punch in but subscription is expired or inactive
+    if (isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan) {
+      const msg = memberPlanStatus.endDate
+        ? `Your subscription is expired! (Expired on ${memberPlanStatus.endDate}). Attendance punching is disabled until your membership plan is renewed.`
+        : 'Your subscription is expired! Please subscribe to a membership plan in "Choose My Plan" to punch attendance.';
+      setExpiredModalMsg(msg);
+      setShowExpiredModal(true);
+      return;
+    }
+
+    setCheckingIn(true);
 
     try {
       const res = await api.checkIn({
@@ -120,7 +137,17 @@ export const Attendance = () => {
         if (refreshed.success) setAttendanceList(refreshed.data);
       }
     } catch (err) {
-      setActionError(err.message || 'Check-in failed.');
+      const errMsg = err.message || 'Check-in failed.';
+      setActionError(errMsg);
+      if (
+        errMsg.toLowerCase().includes('expired') ||
+        errMsg.toLowerCase().includes('subscription') ||
+        errMsg.toLowerCase().includes('disabled') ||
+        errMsg.toLowerCase().includes('active membership')
+      ) {
+        setExpiredModalMsg(errMsg);
+        setShowExpiredModal(true);
+      }
     } finally {
       setCheckingIn(false);
     }
@@ -403,21 +430,20 @@ export const Attendance = () => {
                 <form onSubmit={handleCheckIn}>
                   <button
                     type="submit"
-                    disabled={checkingIn || (isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan)}
+                    disabled={checkingIn}
                     className="btn btn-secondary"
                     style={{
                       width: '100%',
                       justifyContent: 'center',
                       gap: '8px',
-                      opacity: isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan ? 0.5 : 1,
-                      cursor: isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan ? 'not-allowed' : 'pointer',
+                      cursor: 'pointer',
                     }}
                   >
                     <LogIn size={16} />
                     {checkingIn
                       ? 'Punching in...'
                       : isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan
-                      ? 'Punch-In Disabled (Plan Expired)'
+                      ? 'Punch In (Check Subscription)'
                       : 'Punch In Another Session'}
                   </button>
                 </form>
@@ -486,18 +512,15 @@ export const Attendance = () => {
                     <button
                       type="submit"
                       className="btn btn-primary"
-                      disabled={checkingIn || (isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan)}
+                      disabled={checkingIn}
                       style={{
                         gap: '8px',
-                        opacity: isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan ? 0.5 : 1,
-                        cursor: isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan ? 'not-allowed' : 'pointer',
+                        cursor: 'pointer',
                       }}
                     >
                       <LogIn size={16} />
                       {checkingIn
                         ? 'Recording...'
-                        : isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan
-                        ? 'Punch-In Disabled (Plan Expired)'
                         : 'Punch In My Attendance'}
                     </button>
                   </div>
@@ -861,6 +884,57 @@ export const Attendance = () => {
           </div>
         </>
       )}
+
+      {/* Expired Subscription Alert Modal Popup */}
+      <Modal
+        isOpen={showExpiredModal}
+        onClose={() => setShowExpiredModal(false)}
+        title="Subscription Expired"
+      >
+        <div style={{ textAlign: 'center', padding: '10px 0 20px' }}>
+          <div
+            style={{
+              width: '64px',
+              height: '64px',
+              borderRadius: '50%',
+              backgroundColor: 'rgba(239, 68, 68, 0.15)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 16px',
+            }}
+          >
+            <AlertCircle size={36} color="var(--danger)" />
+          </div>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '10px' }}>
+            Your Subscription is Expired
+          </h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', lineHeight: '1.5', marginBottom: '24px' }}>
+            {expiredModalMsg || 'Your subscription is expired! Please renew your membership package to punch gym attendance and enjoy facility access.'}
+          </p>
+          <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowExpiredModal(false)}
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setShowExpiredModal(false);
+                navigate('/assign-membership');
+              }}
+              style={{ gap: '8px' }}
+            >
+              <Dumbbell size={16} />
+              Renew / Choose My Plan
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

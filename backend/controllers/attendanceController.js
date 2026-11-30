@@ -281,12 +281,14 @@ export const checkInMember = async (req, res) => {
       if (latest.length > 0) {
         return res.status(403).json({
           success: false,
-          message: `Attendance Disabled: Your membership plan expired on ${latest[0].end_date}. Attendance punching is disabled until your membership plan is renewed.`,
+          is_expired: true,
+          message: `Your subscription is expired! (Expired on ${latest[0].end_date}). Please renew your membership package in "Choose My Plan" to punch attendance.`,
         });
       }
       return res.status(403).json({
         success: false,
-        message: 'Attendance Disabled: No active membership plan found. Please subscribe to a plan to punch attendance.',
+        is_expired: true,
+        message: 'Your subscription is expired! Please subscribe to a membership plan in "Choose My Plan" to punch attendance.',
       });
     }
 

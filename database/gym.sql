@@ -340,6 +340,35 @@ END;
 //
 DELIMITER ;
 
+-- TRIGGER 6: Single Coach Assignment Assertion Trigger
+-- Enforces Assertion: 'A member must remain assigned to a single coach until their active subscription ends'
+DELIMITER //
+CREATE TRIGGER trg_assertion_single_coach
+BEFORE INSERT ON Memberships
+FOR EACH ROW
+BEGIN
+    DECLARE v_existing_coach_id INT DEFAULT NULL;
+    
+    IF NEW.trainer_id IS NOT NULL AND NEW.status = 'Active' AND NEW.end_date >= CURDATE() THEN
+        SELECT m.trainer_id
+        INTO v_existing_coach_id
+        FROM Memberships m
+        WHERE m.member_id = NEW.member_id
+          AND m.status = 'Active'
+          AND m.end_date >= CURDATE()
+          AND m.trainer_id IS NOT NULL
+        ORDER BY m.end_date DESC
+        LIMIT 1;
+        
+        IF v_existing_coach_id IS NOT NULL AND v_existing_coach_id != NEW.trainer_id THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Assertion Violation: Member is already assigned to an active coach. A member must remain assigned to a single coach until their subscription ends!';
+        END IF;
+    END IF;
+END;
+//
+DELIMITER ;
+
 
 -- =====================================================================
 -- SAMPLE DATA INSERTION (FOR TESTING & DEMONSTRATION)

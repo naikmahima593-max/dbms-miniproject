@@ -48,6 +48,7 @@ $$ LANGUAGE sql IMMUTABLE;
 DROP TRIGGER IF EXISTS trg_after_membership_insert ON Memberships CASCADE;
 DROP TRIGGER IF EXISTS trg_assertion_membership_dates ON Memberships CASCADE;
 DROP TRIGGER IF EXISTS trg_audit_membership_update ON Memberships CASCADE;
+DROP TRIGGER IF EXISTS trg_assertion_single_coach ON Memberships CASCADE;
 DROP TRIGGER IF EXISTS trg_after_payment_status ON Payments CASCADE;
 
 DROP FUNCTION IF EXISTS fn_after_membership_insert() CASCADE;
@@ -381,6 +382,41 @@ CREATE TRIGGER trg_enforce_member_age
 BEFORE INSERT OR UPDATE ON Members
 FOR EACH ROW
 EXECUTE FUNCTION fn_enforce_member_age_restriction();
+
+-- TRIGGER 6: Single Coach Assignment Assertion Trigger
+-- Enforces Assertion: 'A member must remain assigned to a single coach until their active subscription ends'
+CREATE OR REPLACE FUNCTION fn_assertion_single_coach()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_existing_coach_id INT;
+    v_existing_end_date DATE;
+    v_trainer_name VARCHAR(100);
+BEGIN
+    IF NEW.trainer_id IS NOT NULL AND NEW.status = 'Active' AND NEW.end_date >= CURRENT_DATE THEN
+        SELECT m.trainer_id, m.end_date, CONCAT(t.first_name, ' ', t.last_name)
+        INTO v_existing_coach_id, v_existing_end_date, v_trainer_name
+        FROM Memberships m
+        LEFT JOIN Trainers t ON m.trainer_id = t.trainer_id
+        WHERE m.member_id = NEW.member_id
+          AND m.status = 'Active'
+          AND m.end_date >= CURRENT_DATE
+          AND m.trainer_id IS NOT NULL
+          AND (TG_OP = 'INSERT' OR m.membership_id <> NEW.membership_id)
+        ORDER BY m.end_date DESC
+        LIMIT 1;
+
+        IF v_existing_coach_id IS NOT NULL AND v_existing_coach_id <> NEW.trainer_id THEN
+            RAISE EXCEPTION 'Assertion Violation: Member is already assigned to Coach % until %. A member must remain assigned to a single coach until their active subscription ends!', v_trainer_name, v_existing_end_date;
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_assertion_single_coach
+BEFORE INSERT OR UPDATE ON Memberships
+FOR EACH ROW
+EXECUTE FUNCTION fn_assertion_single_coach();
 
 -- =====================================================================
 -- SAMPLE DATA INSERTION (FOR TESTING & DEMONSTRATION)

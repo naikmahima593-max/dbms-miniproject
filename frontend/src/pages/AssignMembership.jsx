@@ -87,6 +87,15 @@ export const AssignMembership = () => {
     (m) => m.status === 'Expired' || Number(m.days_remaining) < 0 || (m.end_date && new Date(m.end_date) < new Date(new Date().toDateString()))
   );
 
+  // Active Assigned Coach (Single Coach Policy until subscription ends)
+  const activeCoachMembership = memberships.find(
+    (m) =>
+      m.status === 'Active' &&
+      Number(m.days_remaining) >= 0 &&
+      m.trainer_id &&
+      (!m.end_date || new Date(m.end_date) >= new Date(new Date().toDateString()))
+  );
+
   const selectedPlan = plans.find((p) => String(p.plan_id) === String(selectedPlanId));
   let calculatedEndDate = '';
   if (selectedPlan && startDate) {
@@ -106,10 +115,14 @@ export const AssignMembership = () => {
     setActionError('');
     setActionSuccess('');
 
+    const finalTrainerId = activeCoachMembership
+      ? activeCoachMembership.trainer_id
+      : selectedTrainerId ? parseInt(selectedTrainerId, 10) : null;
+
     try {
       const res = await api.assignMembership({
         plan_id: parseInt(selectedPlanId, 10),
-        trainer_id: selectedTrainerId ? parseInt(selectedTrainerId, 10) : null,
+        trainer_id: finalTrainerId,
         start_date: startDate,
         payment_method: paymentMethod,
         payment_status: 'Paid',
@@ -292,23 +305,62 @@ export const AssignMembership = () => {
                     </select>
                   </div>
 
-                {/* Personal Trainer (Optional) */}
+                {/* Personal Trainer (Optional) - Single Coach Policy until subscription ends */}
                 <div className="form-group">
-                  <label className="form-label">Select Personal Trainer (Optional)</label>
-                  <select
-                    className="form-control"
-                    value={selectedTrainerId}
-                    onChange={(e) => setSelectedTrainerId(e.target.value)}
-                  >
-                    <option value="">-- No Trainer / General Floor Access --</option>
-                    {trainers
-                      .filter((t) => t.status === 'Active')
-                      .map((t) => (
-                        <option key={t.trainer_id} value={t.trainer_id}>
-                          Coach {t.first_name} {t.last_name} ({t.specialty})
-                        </option>
-                      ))}
-                  </select>
+                  <label className="form-label">
+                    Select Personal Trainer (Optional)
+                    {activeCoachMembership && (
+                      <span style={{ color: 'var(--accent-cyan)', fontSize: '0.78rem', marginLeft: '8px', fontWeight: 600 }}>
+                        (Assigned Coach)
+                      </span>
+                    )}
+                  </label>
+                  {activeCoachMembership ? (
+                    <div>
+                      <input
+                        type="text"
+                        className="form-control"
+                        disabled
+                        value={`Coach ${activeCoachMembership.trainer_name} (${activeCoachMembership.trainer_specialty || 'Personal Coach'})`}
+                        style={{
+                          background: 'rgba(255, 255, 255, 0.04)',
+                          color: 'var(--accent-cyan)',
+                          fontWeight: 700,
+                          cursor: 'not-allowed',
+                        }}
+                      />
+                      <div
+                        style={{
+                          fontSize: '0.78rem',
+                          color: 'var(--text-muted)',
+                          marginTop: '6px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                        }}
+                      >
+                        <Shield size={14} color="var(--primary)" />
+                        <span>
+                          Assigned to <b>Coach {activeCoachMembership.trainer_name}</b> until your subscription ends on <b>{activeCoachMembership.end_date}</b>.
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <select
+                      className="form-control"
+                      value={selectedTrainerId}
+                      onChange={(e) => setSelectedTrainerId(e.target.value)}
+                    >
+                      <option value="">-- No Trainer / General Floor Access --</option>
+                      {trainers
+                        .filter((t) => t.status === 'Active')
+                        .map((t) => (
+                          <option key={t.trainer_id} value={t.trainer_id}>
+                            Coach {t.first_name} {t.last_name} ({t.specialty})
+                          </option>
+                        ))}
+                    </select>
+                  )}
                 </div>
               </div>
 
