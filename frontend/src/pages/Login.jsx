@@ -89,8 +89,12 @@ export const Login = () => {
     setLoading(true);
 
     try {
-      await login(username, password, parsedAge);
-      navigate('/');
+      const res = await login(username, password, parsedAge);
+      if (selectedRole === 'trainer' || res?.admin?.user_type === 'Trainer') {
+        navigate('/attendance');
+      } else {
+        navigate('/');
+      }
     } catch (err) {
       const errMsg = err.message || 'Login failed. Please check your credentials.';
       setError(errMsg);

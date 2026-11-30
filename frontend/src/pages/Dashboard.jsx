@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import StatCard from '../components/StatCard';
 import Badge from '../components/Badge';
@@ -19,6 +20,12 @@ import {
 } from 'lucide-react';
 
 export const Dashboard = () => {
+  const { admin } = useAuth();
+
+  if (admin?.user_type === 'Trainer') {
+    return <Navigate to="/attendance" replace />;
+  }
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

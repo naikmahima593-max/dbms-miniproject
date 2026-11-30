@@ -2,6 +2,13 @@ import { pool } from '../config/db.js';
 
 export const getDashboardStats = async (req, res) => {
   try {
+    // Restrict dashboard access for trainers
+    if (req.admin && req.admin.user_type === 'Trainer') {
+      return res.status(403).json({
+        success: false,
+        message: 'Dashboard access is not permitted for trainers.',
+      });
+    }
     // Auto-update expired memberships
     try {
       await pool.query("UPDATE Memberships SET status = 'Expired' WHERE status = 'Active' AND end_date < CURRENT_DATE");

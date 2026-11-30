@@ -3,6 +3,14 @@ import { pool } from '../config/db.js';
 // GET all trainers with assigned member count (LEFT JOIN & GROUP BY)
 export const getAllTrainers = async (req, res) => {
   try {
+    // Privacy & Isolation: Trainers cannot see other trainers' list or details
+    if (req.admin && req.admin.user_type === 'Trainer') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access restricted: Trainers cannot view the list or directory of other trainers.',
+      });
+    }
+
     const { specialty, status } = req.query;
 
     let query = `
@@ -55,6 +63,14 @@ export const getAllTrainers = async (req, res) => {
 export const getTrainerById = async (req, res) => {
   try {
     const { id } = req.params;
+
+    // Isolation: Trainers can only view their own profile, not other trainers
+    if (req.admin && req.admin.user_type === 'Trainer' && String(req.admin.admin_id) !== String(id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access restricted: Trainers cannot view details of other trainers.',
+      });
+    }
 
     const [trainers] = await pool.query('SELECT * FROM Trainers WHERE trainer_id = ?', [id]);
     if (trainers.length === 0) {

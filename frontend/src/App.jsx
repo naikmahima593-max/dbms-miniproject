@@ -17,8 +17,9 @@ import Attendance from './pages/Attendance';
 import Reports from './pages/Reports';
 
 const ProtectedLayout = () => {
-  const { isAuthenticated, loading } = useAuth();
+  const { admin, isAuthenticated, loading } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const isTrainer = admin?.user_type === 'Trainer';
 
   if (loading) {
     return (
@@ -39,15 +40,15 @@ const ProtectedLayout = () => {
         <Navbar onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
         <main className="page-wrapper">
           <Routes>
-            <Route path="/" element={<Dashboard />} />
+            <Route path="/" element={isTrainer ? <Navigate to="/attendance" replace /> : <Dashboard />} />
             <Route path="/members" element={<Members />} />
-            <Route path="/trainers" element={<Trainers />} />
+            <Route path="/trainers" element={isTrainer ? <Navigate to="/attendance" replace /> : <Trainers />} />
             <Route path="/plans" element={<Plans />} />
             <Route path="/assign-membership" element={<AssignMembership />} />
-            <Route path="/payments" element={<Payments />} />
+            <Route path="/payments" element={isTrainer ? <Navigate to="/attendance" replace /> : <Payments />} />
             <Route path="/attendance" element={<Attendance />} />
             <Route path="/reports" element={<Reports />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to={isTrainer ? "/attendance" : "/"} replace />} />
           </Routes>
         </main>
       </div>

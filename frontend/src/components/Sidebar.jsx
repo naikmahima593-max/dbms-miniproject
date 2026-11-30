@@ -19,7 +19,7 @@ export const Sidebar = ({ isOpen, onClose }) => {
   const isMember = admin?.user_type === 'Member';
   const isTrainer = admin?.user_type === 'Trainer';
 
-  const navItems = [
+  const allNavItems = [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/members', label: isTrainer ? 'My Athletes' : 'Members', icon: Users },
     { to: '/trainers', label: 'Trainers', icon: Dumbbell },
@@ -33,6 +33,14 @@ export const Sidebar = ({ isOpen, onClose }) => {
     { to: '/attendance', label: 'Attendance', icon: Clock },
     { to: '/reports', label: 'Reports & DBMS', icon: Database, isSpecial: true },
   ];
+
+  // Remove Dashboard, Trainers directory, and Payments for trainers
+  const navItems = allNavItems.filter((item) => {
+    if (isTrainer) {
+      if (item.to === '/' || item.to === '/trainers' || item.to === '/payments') return false;
+    }
+    return true;
+  });
 
   return (
     <>

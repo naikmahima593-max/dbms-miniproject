@@ -3,6 +3,14 @@ import { pool } from '../config/db.js';
 // GET all payments with member and plan details
 export const getAllPayments = async (req, res) => {
   try {
+    // Access Restriction: Trainers cannot view payments or financial transactions
+    if (req.admin && req.admin.user_type === 'Trainer') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access restricted: Trainers cannot access payment records or financial ledgers.',
+      });
+    }
+
     const { status, payment_method, member_id } = req.query;
 
     let query = `
@@ -60,6 +68,13 @@ export const getAllPayments = async (req, res) => {
 // GET single payment by ID
 export const getPaymentById = async (req, res) => {
   try {
+    if (req.admin && req.admin.user_type === 'Trainer') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access restricted: Trainers cannot view payment details.',
+      });
+    }
+
     const { id } = req.params;
 
     const [rows] = await pool.query(`
@@ -100,6 +115,12 @@ export const getPaymentById = async (req, res) => {
 // POST record new payment manually
 export const recordPayment = async (req, res) => {
   try {
+    if (req.admin && req.admin.user_type === 'Trainer') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access restricted: Trainers cannot record payments.',
+      });
+    }
     // Security Restriction: Admins cannot manually create payments for members
     if (req.admin && req.admin.user_type === 'Admin') {
       return res.status(403).json({

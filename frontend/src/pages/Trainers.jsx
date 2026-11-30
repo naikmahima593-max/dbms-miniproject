@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import Badge from '../components/Badge';
@@ -23,6 +24,11 @@ import {
 
 export const Trainers = () => {
   const { admin } = useAuth();
+
+  if (admin?.user_type === 'Trainer') {
+    return <Navigate to="/attendance" replace />;
+  }
+
   const isAdmin = admin?.user_type === 'Admin';
   const [trainers, setTrainers] = useState([]);
   const [loading, setLoading] = useState(true);
