@@ -36,12 +36,16 @@ export const getAllTrainers = async (req, res) => {
     `;
     const params = [];
 
-    // Privacy rule: Members can ONLY see the trainer(s) they have chosen
+    // Privacy rule: Members can ONLY see the single coach selected in their active/latest plan
     if (isMember && for_selection !== 'true') {
-      query += ` AND t.trainer_id IN (
-        SELECT DISTINCT trainer_id 
+      query += ` AND t.trainer_id = (
+        SELECT trainer_id 
         FROM Memberships 
         WHERE member_id = ? AND trainer_id IS NOT NULL
+        ORDER BY 
+          CASE WHEN status = 'Active' AND end_date >= CURRENT_DATE THEN 1 ELSE 2 END,
+          membership_id DESC 
+        LIMIT 1
       )`;
       params.push(req.admin.admin_id);
     }
@@ -84,13 +88,19 @@ export const getTrainerById = async (req, res) => {
       });
     }
 
-    // Privacy: Members can only view the trainer they have chosen
+    // Privacy: Members can only view the single coach selected in their active/latest plan
     if (req.admin && req.admin.user_type === 'Member') {
       const [chosen] = await pool.query(
-        'SELECT membership_id FROM Memberships WHERE member_id = ? AND trainer_id = ? LIMIT 1',
-        [req.admin.admin_id, id]
+        `SELECT trainer_id 
+         FROM Memberships 
+         WHERE member_id = ? AND trainer_id IS NOT NULL
+         ORDER BY 
+           CASE WHEN status = 'Active' AND end_date >= CURRENT_DATE THEN 1 ELSE 2 END,
+           membership_id DESC 
+         LIMIT 1`,
+        [req.admin.admin_id]
       );
-      if (chosen.length === 0) {
+      if (chosen.length === 0 || String(chosen[0].trainer_id) !== String(id)) {
         return res.status(403).json({
           success: false,
           message: 'Access restricted: You can only view details of your chosen personal trainer.',

@@ -72,7 +72,7 @@ export const Members = () => {
       setLoading(true);
       const params = {};
       if (search) params.q = search;
-      if (statusFilter !== 'All') params.status = statusFilter;
+      if (!isTrainer && statusFilter !== 'All') params.status = statusFilter;
 
       const res = await api.getMembers(params);
       if (res.success) {
@@ -257,20 +257,22 @@ export const Members = () => {
           />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Status:</span>
-          <select
-            className="form-control"
-            style={{ width: '140px', padding: '8px 12px' }}
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="All">All Statuses</option>
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
-            <option value="Pending">Pending</option>
-          </select>
-        </div>
+        {!isTrainer && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Status:</span>
+            <select
+              className="form-control"
+              style={{ width: '140px', padding: '8px 12px' }}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="All">All Statuses</option>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+              <option value="Pending">Pending</option>
+            </select>
+          </div>
+        )}
       </div>
 
       {/* Members Data Table */}
