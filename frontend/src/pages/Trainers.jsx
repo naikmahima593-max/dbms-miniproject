@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import Badge from '../components/Badge';
@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 
 export const Trainers = () => {
+  const navigate = useNavigate();
   const { admin } = useAuth();
 
   if (admin?.user_type === 'Trainer') {
@@ -30,6 +31,7 @@ export const Trainers = () => {
   }
 
   const isAdmin = admin?.user_type === 'Admin';
+  const isMember = admin?.user_type === 'Member';
   const [trainers, setTrainers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('All');
@@ -169,9 +171,11 @@ export const Trainers = () => {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Fitness Trainers</h1>
+          <h1 className="page-title">{isMember ? 'My Assigned Coach' : 'Fitness Trainers'}</h1>
           <p className="page-subtitle">
-            Manage instructors, coaching specializations, payroll, and assigned client rosters
+            {isMember
+              ? 'Personal fitness coach chosen for your membership package'
+              : 'Manage instructors, coaching specializations, payroll, and assigned client rosters'}
           </p>
         </div>
 
@@ -209,32 +213,38 @@ export const Trainers = () => {
         </div>
       )}
 
-      {/* Filter Bar */}
-      <div className="filter-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Filter Status:</span>
-          <select
-            className="form-control"
-            style={{ width: '150px' }}
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="All">All Trainers</option>
-            <option value="Active">Active</option>
-            <option value="On Leave">On Leave</option>
-            <option value="Inactive">Inactive</option>
-          </select>
+      {/* Filter Bar (Admin Only) */}
+      {isAdmin && (
+        <div className="filter-bar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Filter Status:</span>
+            <select
+              className="form-control"
+              style={{ width: '150px' }}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="All">All Trainers</option>
+              <option value="Active">Active</option>
+              <option value="On Leave">On Leave</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
         </div>
-      </div>
+      )}
 
       {loading ? (
         <LoadingSpinner message="Loading trainer roster..." />
       ) : trainers.length === 0 ? (
         <EmptyState
-          title="No trainers found"
-          description="Certified fitness instructors will appear here."
-          actionText={isAdmin ? "Register Trainer" : undefined}
-          onAction={isAdmin ? () => setIsAddOpen(true) : undefined}
+          title={isMember ? 'No Coach Assigned' : 'No trainers found'}
+          description={
+            isMember
+              ? 'You have not selected a personal coach yet. When subscribing to a package in Choose My Plan, you can pick your preferred certified trainer.'
+              : 'Certified fitness instructors will appear here.'
+          }
+          actionText={isMember ? 'Choose My Plan' : isAdmin ? 'Register Trainer' : undefined}
+          onAction={isMember ? () => navigate('/assign-membership') : isAdmin ? () => setIsAddOpen(true) : undefined}
         />
       ) : (
         <div
@@ -280,7 +290,7 @@ export const Trainers = () => {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
+                  gridTemplateColumns: isAdmin ? '1fr 1fr' : '1fr',
                   gap: '10px',
                   background: 'var(--bg-input)',
                   padding: '12px',
@@ -291,34 +301,38 @@ export const Trainers = () => {
               >
                 <div>
                   <span style={{ color: 'var(--text-dim)', fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700 }}>
-                    Experience
+                    Experience &amp; Coaching
                   </span>
-                  <div style={{ fontWeight: 700, marginTop: '2px' }}>{t.experience_years} Years</div>
+                  <div style={{ fontWeight: 700, marginTop: '2px' }}>{t.experience_years} Years Experience</div>
                 </div>
-                <div>
-                  <span style={{ color: 'var(--text-dim)', fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700 }}>
-                    Active Clients
-                  </span>
-                  <div style={{ fontWeight: 700, marginTop: '2px', color: 'var(--accent-cyan)' }}>
-                    {t.active_clients_count || 0} Members
-                  </div>
-                </div>
-                <div>
-                  <span style={{ color: 'var(--text-dim)', fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700 }}>
-                    Monthly Salary
-                  </span>
-                  <div style={{ fontWeight: 700, marginTop: '2px' }}>
-                    ₹{Number(t.salary).toLocaleString('en-IN')}
-                  </div>
-                </div>
-                <div>
-                  <span style={{ color: 'var(--text-dim)', fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700 }}>
-                    Hire Date
-                  </span>
-                  <div style={{ fontWeight: 600, marginTop: '2px', fontSize: '0.8rem' }}>
-                    {t.hire_date}
-                  </div>
-                </div>
+                {isAdmin && (
+                  <>
+                    <div>
+                      <span style={{ color: 'var(--text-dim)', fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700 }}>
+                        Active Clients
+                      </span>
+                      <div style={{ fontWeight: 700, marginTop: '2px', color: 'var(--accent-cyan)' }}>
+                        {t.active_clients_count || 0} Members
+                      </div>
+                    </div>
+                    <div>
+                      <span style={{ color: 'var(--text-dim)', fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700 }}>
+                        Monthly Salary
+                      </span>
+                      <div style={{ fontWeight: 700, marginTop: '2px' }}>
+                        ₹{Number(t.salary).toLocaleString('en-IN')}
+                      </div>
+                    </div>
+                    <div>
+                      <span style={{ color: 'var(--text-dim)', fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700 }}>
+                        Hire Date
+                      </span>
+                      <div style={{ fontWeight: 600, marginTop: '2px', fontSize: '0.8rem' }}>
+                        {t.hire_date}
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Contact info */}
@@ -335,21 +349,28 @@ export const Trainers = () => {
 
               {/* Card Footer Actions */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border-color)', paddingTop: '14px' }}>
-                <button
-                  onClick={() => handleOpenView(t)}
-                  className="btn btn-secondary btn-sm"
-                  style={{ gap: '6px' }}
-                >
-                  <Users size={14} /> View Clients ({t.active_clients_count || 0})
-                </button>
-                {isAdmin && (
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button onClick={() => handleOpenEdit(t)} className="btn-icon" title="Edit Trainer">
-                      <Edit2 size={16} />
+                {isAdmin ? (
+                  <>
+                    <button
+                      onClick={() => handleOpenView(t)}
+                      className="btn btn-secondary btn-sm"
+                      style={{ gap: '6px' }}
+                    >
+                      <Users size={14} /> View Clients ({t.active_clients_count || 0})
                     </button>
-                    <button onClick={() => handleOpenDelete(t)} className="btn-icon btn-icon-danger" title="Delete Trainer">
-                      <Trash2 size={16} />
-                    </button>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button onClick={() => handleOpenEdit(t)} className="btn-icon" title="Edit Trainer">
+                        <Edit2 size={16} />
+                      </button>
+                      <button onClick={() => handleOpenDelete(t)} className="btn-icon btn-icon-danger" title="Delete Trainer">
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontWeight: 700, fontSize: '0.85rem' }}>
+                    <CheckCircle size={16} color="var(--primary)" />
+                    <span>Your Assigned Personal Coach</span>
                   </div>
                 )}
               </div>

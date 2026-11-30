@@ -11,7 +11,9 @@ export const getAllTrainers = async (req, res) => {
       });
     }
 
-    const { specialty, status } = req.query;
+    const { specialty, status, for_selection } = req.query;
+    const isMember = req.admin && req.admin.user_type === 'Member';
+    const isAdmin = req.admin && req.admin.user_type === 'Admin';
 
     let query = `
       SELECT 
@@ -23,7 +25,7 @@ export const getAllTrainers = async (req, res) => {
         t.phone,
         t.specialty,
         t.experience_years,
-        t.salary,
+        ${isAdmin ? 't.salary' : 'NULL AS salary'},
         t.hire_date,
         t.status,
         t.created_at,
@@ -33,6 +35,16 @@ export const getAllTrainers = async (req, res) => {
       WHERE 1=1
     `;
     const params = [];
+
+    // Privacy rule: Members can ONLY see the trainer(s) they have chosen
+    if (isMember && for_selection !== 'true') {
+      query += ` AND t.trainer_id IN (
+        SELECT DISTINCT trainer_id 
+        FROM Memberships 
+        WHERE member_id = ? AND trainer_id IS NOT NULL
+      )`;
+      params.push(req.admin.admin_id);
+    }
 
     if (specialty) {
       query += ` AND t.specialty = ?`;
@@ -72,29 +84,50 @@ export const getTrainerById = async (req, res) => {
       });
     }
 
+    // Privacy: Members can only view the trainer they have chosen
+    if (req.admin && req.admin.user_type === 'Member') {
+      const [chosen] = await pool.query(
+        'SELECT membership_id FROM Memberships WHERE member_id = ? AND trainer_id = ? LIMIT 1',
+        [req.admin.admin_id, id]
+      );
+      if (chosen.length === 0) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access restricted: You can only view details of your chosen personal trainer.',
+        });
+      }
+    }
+
     const [trainers] = await pool.query('SELECT * FROM Trainers WHERE trainer_id = ?', [id]);
     if (trainers.length === 0) {
       return res.status(404).json({ success: false, message: 'Trainer not found.' });
     }
 
     const trainer = trainers[0];
+    if (req.admin && req.admin.user_type !== 'Admin') {
+      trainer.salary = null;
+    }
 
-    // Get active trainees
-    const [trainees] = await pool.query(`
-      SELECT 
-        mem.member_id,
-        CONCAT(mem.first_name, ' ', mem.last_name) AS member_name,
-        mem.phone,
-        p.plan_name,
-        m.start_date,
-        m.end_date,
-        m.status AS membership_status
-      FROM Memberships m
-      INNER JOIN Members mem ON m.member_id = mem.member_id
-      INNER JOIN Membership_Plans p ON m.plan_id = p.plan_id
-      WHERE m.trainer_id = ?
-      ORDER BY m.start_date DESC
-    `, [id]);
+    // Get active trainees (only for Admin and Trainer themselves)
+    let trainees = [];
+    if (req.admin && (req.admin.user_type === 'Admin' || (req.admin.user_type === 'Trainer' && String(req.admin.admin_id) === String(id)))) {
+      const [traineeRows] = await pool.query(`
+        SELECT 
+          mem.member_id,
+          CONCAT(mem.first_name, ' ', mem.last_name) AS member_name,
+          mem.phone,
+          p.plan_name,
+          m.start_date,
+          m.end_date,
+          m.status AS membership_status
+        FROM Memberships m
+        INNER JOIN Members mem ON m.member_id = mem.member_id
+        INNER JOIN Membership_Plans p ON m.plan_id = p.plan_id
+        WHERE m.trainer_id = ?
+        ORDER BY m.start_date DESC
+      `, [id]);
+      trainees = traineeRows;
+    }
 
     res.json({
       success: true,

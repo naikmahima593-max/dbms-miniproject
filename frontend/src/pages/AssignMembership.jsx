@@ -54,7 +54,7 @@ export const AssignMembership = () => {
       const [membersRes, plansRes, trainersRes, membershipsRes] = await Promise.all([
         api.getMembers(),
         api.getPlans(),
-        api.getTrainers(),
+        api.getTrainers({ for_selection: 'true' }),
         api.getMemberships(),
       ]);
 

@@ -22,7 +22,7 @@ export const Sidebar = ({ isOpen, onClose }) => {
   const allNavItems = [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/members', label: isTrainer ? 'My Athletes' : 'Members', icon: Users },
-    { to: '/trainers', label: 'Trainers', icon: Dumbbell },
+    { to: '/trainers', label: isMember ? 'My Coach' : 'Trainers', icon: Dumbbell },
     { to: '/plans', label: 'Membership Plans', icon: CreditCard },
     {
       to: '/assign-membership',
