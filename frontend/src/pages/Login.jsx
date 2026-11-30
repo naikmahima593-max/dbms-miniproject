@@ -282,15 +282,6 @@ export const Login = () => {
             <span style={{ color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>
               key: {password}
             </span>
-            <span
-              style={{
-                color: selectedRole === 'member' ? '#10b981' : 'var(--accent-cyan)',
-                fontWeight: 700,
-                fontSize: '0.72rem',
-              }}
-            >
-              &bull; {selectedRole === 'member' ? 'Age ≥ 18' : 'Age > 20 (21+)'}
-            </span>
           </div>
         </div>
 
@@ -345,29 +336,14 @@ export const Login = () => {
 
           {/* Role-Based Age Restriction Input */}
           <div className="form-group">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-              <label className="form-label" style={{ margin: 0 }}>
-                {selectedRole === 'admin'
-                  ? 'Administrator Age'
-                  : selectedRole === 'trainer'
-                  ? 'Trainer Age'
-                  : 'Member Age'}{' '}
-                <span style={{ color: 'var(--danger)' }}>*</span>
-              </label>
-              <span
-                style={{
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  color: selectedRole === 'member' ? '#10b981' : 'var(--accent-cyan)',
-                  background: selectedRole === 'member' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(6, 182, 212, 0.12)',
-                  padding: '2px 8px',
-                  borderRadius: '12px',
-                  border: selectedRole === 'member' ? '1px solid rgba(16, 185, 129, 0.25)' : '1px solid rgba(6, 182, 212, 0.25)',
-                }}
-              >
-                {selectedRole === 'member' ? 'Age Restriction: Age ≥ 18' : 'Age Restriction: Above 20+ (21+)'}
-              </span>
-            </div>
+            <label className="form-label">
+              {selectedRole === 'admin'
+                ? 'Administrator Age'
+                : selectedRole === 'trainer'
+                ? 'Trainer Age'
+                : 'Member Age'}{' '}
+              <span style={{ color: 'var(--danger)' }}>*</span>
+            </label>
             <div style={{ position: 'relative' }}>
               <Calendar
                 size={18}
@@ -389,13 +365,6 @@ export const Login = () => {
                 required
               />
             </div>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '4px', marginBottom: 0 }}>
-              {selectedRole === 'admin'
-                ? 'IronPulse policy requires administrators to be above 20 years of age.'
-                : selectedRole === 'trainer'
-                ? 'Certified fitness instructors and coaches must be above 20 years of age.'
-                : 'IronPulse Gym policy requires all registered members to be 18 years or older.'}
-            </p>
           </div>
 
           <div className="form-group" style={{ marginBottom: '26px' }}>
