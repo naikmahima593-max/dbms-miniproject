@@ -70,7 +70,7 @@ const ProtectedLayout = () => {
               element={isTrainer ? <Navigate to="/attendance" replace /> : <Payments />}
             />
             <Route path="/attendance" element={<Attendance />} />
-            <Route path="/reports" element={<Reports />} />
+            <Route path="/reports" element={<Navigate to={defaultHome} replace />} />
             <Route path="*" element={<Navigate to={defaultHome} replace />} />
           </Routes>
         </main>

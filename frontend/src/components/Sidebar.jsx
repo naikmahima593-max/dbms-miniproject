@@ -9,7 +9,6 @@ import {
   UserCheck,
   Receipt,
   Clock,
-  Database,
   X,
   Zap,
 } from 'lucide-react';
@@ -31,7 +30,6 @@ export const Sidebar = ({ isOpen, onClose }) => {
     },
     { to: '/payments', label: 'Payments', icon: Receipt },
     { to: '/attendance', label: 'Attendance', icon: Clock },
-    { to: '/reports', label: 'Reports & DBMS', icon: Database, isSpecial: true },
   ];
 
   // Role-based navigation filtering:
