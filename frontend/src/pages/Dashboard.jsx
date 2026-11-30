@@ -25,6 +25,9 @@ export const Dashboard = () => {
   if (admin?.user_type === 'Trainer') {
     return <Navigate to="/attendance" replace />;
   }
+  if (admin?.user_type === 'Member') {
+    return <Navigate to="/assign-membership" replace />;
+  }
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);

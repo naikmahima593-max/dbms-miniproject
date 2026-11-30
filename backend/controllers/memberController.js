@@ -3,6 +3,14 @@ import { pool } from '../config/db.js';
 // GET all members with optional search and filter
 export const getAllMembers = async (req, res) => {
   try {
+    // Privacy Protection: Members cannot view the directory of other members
+    if (req.admin && req.admin.user_type === 'Member') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access restricted: Members cannot view other members directory.',
+      });
+    }
+
     const { q, status } = req.query;
 
     let query = `

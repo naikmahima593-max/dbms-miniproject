@@ -92,6 +92,8 @@ export const Login = () => {
       const res = await login(username, password, parsedAge);
       if (selectedRole === 'trainer' || res?.admin?.user_type === 'Trainer') {
         navigate('/attendance');
+      } else if (selectedRole === 'member' || res?.admin?.user_type === 'Member') {
+        navigate('/assign-membership');
       } else {
         navigate('/');
       }

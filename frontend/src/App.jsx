@@ -20,6 +20,7 @@ const ProtectedLayout = () => {
   const { admin, isAuthenticated, loading } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const isTrainer = admin?.user_type === 'Trainer';
+  const isMember = admin?.user_type === 'Member';
 
   if (loading) {
     return (
@@ -33,6 +34,8 @@ const ProtectedLayout = () => {
     return <Navigate to="/login" replace />;
   }
 
+  const defaultHome = isTrainer ? '/attendance' : isMember ? '/assign-membership' : '/';
+
   return (
     <div className="app-container">
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
@@ -40,15 +43,35 @@ const ProtectedLayout = () => {
         <Navbar onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
         <main className="page-wrapper">
           <Routes>
-            <Route path="/" element={isTrainer ? <Navigate to="/attendance" replace /> : <Dashboard />} />
-            <Route path="/members" element={<Members />} />
-            <Route path="/trainers" element={isTrainer ? <Navigate to="/attendance" replace /> : <Trainers />} />
+            <Route
+              path="/"
+              element={
+                isTrainer ? (
+                  <Navigate to="/attendance" replace />
+                ) : isMember ? (
+                  <Navigate to="/assign-membership" replace />
+                ) : (
+                  <Dashboard />
+                )
+              }
+            />
+            <Route
+              path="/members"
+              element={isMember ? <Navigate to="/assign-membership" replace /> : <Members />}
+            />
+            <Route
+              path="/trainers"
+              element={isTrainer ? <Navigate to="/attendance" replace /> : <Trainers />}
+            />
             <Route path="/plans" element={<Plans />} />
             <Route path="/assign-membership" element={<AssignMembership />} />
-            <Route path="/payments" element={isTrainer ? <Navigate to="/attendance" replace /> : <Payments />} />
+            <Route
+              path="/payments"
+              element={isTrainer ? <Navigate to="/attendance" replace /> : <Payments />}
+            />
             <Route path="/attendance" element={<Attendance />} />
             <Route path="/reports" element={<Reports />} />
-            <Route path="*" element={<Navigate to={isTrainer ? "/attendance" : "/"} replace />} />
+            <Route path="*" element={<Navigate to={defaultHome} replace />} />
           </Routes>
         </main>
       </div>

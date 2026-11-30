@@ -2,11 +2,11 @@ import { pool } from '../config/db.js';
 
 export const getDashboardStats = async (req, res) => {
   try {
-    // Restrict dashboard access for trainers
-    if (req.admin && req.admin.user_type === 'Trainer') {
+    // Restrict dashboard access for trainers and members
+    if (req.admin && (req.admin.user_type === 'Trainer' || req.admin.user_type === 'Member')) {
       return res.status(403).json({
         success: false,
-        message: 'Dashboard access is not permitted for trainers.',
+        message: 'Dashboard access is restricted for this account type.',
       });
     }
     // Auto-update expired memberships

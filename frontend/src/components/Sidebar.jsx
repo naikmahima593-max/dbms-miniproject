@@ -34,10 +34,15 @@ export const Sidebar = ({ isOpen, onClose }) => {
     { to: '/reports', label: 'Reports & DBMS', icon: Database, isSpecial: true },
   ];
 
-  // Remove Dashboard, Trainers directory, and Payments for trainers
+  // Role-based navigation filtering:
+  // - Trainers: hide Dashboard, Trainers directory, and Payments
+  // - Members: hide Dashboard and Members directory
   const navItems = allNavItems.filter((item) => {
     if (isTrainer) {
       if (item.to === '/' || item.to === '/trainers' || item.to === '/payments') return false;
+    }
+    if (isMember) {
+      if (item.to === '/' || item.to === '/members') return false;
     }
     return true;
   });

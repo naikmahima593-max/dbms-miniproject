@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import Badge from '../components/Badge';
@@ -26,6 +27,11 @@ import {
 
 export const Members = () => {
   const { admin } = useAuth();
+
+  if (admin?.user_type === 'Member') {
+    return <Navigate to="/assign-membership" replace />;
+  }
+
   const isAdmin = admin?.user_type === 'Admin';
   const isTrainer = admin?.user_type === 'Trainer';
   const [members, setMembers] = useState([]);
