@@ -33,6 +33,18 @@ export const login = async (req, res) => {
         });
       }
 
+      // Age restriction check: Admin must be above 20 years old (> 20)
+      const { age: submittedAge } = req.body;
+      if (submittedAge !== undefined && submittedAge !== null && submittedAge !== '') {
+        const parsedAge = parseInt(submittedAge, 10);
+        if (isNaN(parsedAge) || parsedAge <= 20) {
+          return res.status(403).json({
+            success: false,
+            message: 'Age restriction violation: Administrators must be above 20 years old (21+) to access administrative controls.',
+          });
+        }
+      }
+
       const secret = process.env.JWT_SECRET || 'super_secret_gym_jwt_key_2026';
       const token = jwt.sign(
         {
@@ -77,6 +89,18 @@ export const login = async (req, res) => {
           success: false,
           message: 'Invalid password for Trainer. Default demo password is "trainer123" or "admin123".',
         });
+      }
+
+      // Age restriction check: Trainer must be above 20 years old (> 20)
+      const { age: submittedAge } = req.body;
+      if (submittedAge !== undefined && submittedAge !== null && submittedAge !== '') {
+        const parsedAge = parseInt(submittedAge, 10);
+        if (isNaN(parsedAge) || parsedAge <= 20) {
+          return res.status(403).json({
+            success: false,
+            message: 'Age restriction violation: Certified trainers must be above 20 years old (21+) to access the coach portal.',
+          });
+        }
       }
 
       const secret = process.env.JWT_SECRET || 'super_secret_gym_jwt_key_2026';
