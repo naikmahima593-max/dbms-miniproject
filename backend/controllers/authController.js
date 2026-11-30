@@ -40,7 +40,7 @@ export const login = async (req, res) => {
         if (isNaN(parsedAge) || parsedAge <= 20) {
           return res.status(403).json({
             success: false,
-            message: 'Age restriction violation: Administrators must be above 20 years old (21+) to access administrative controls.',
+            message: 'You are not eligible to login as you are below 20',
           });
         }
       }
@@ -98,7 +98,7 @@ export const login = async (req, res) => {
         if (isNaN(parsedAge) || parsedAge <= 20) {
           return res.status(403).json({
             success: false,
-            message: 'Age restriction violation: Certified trainers must be above 20 years old (21+) to access the coach portal.',
+            message: 'You are not eligible to login as you are below 20',
           });
         }
       }
@@ -156,7 +156,7 @@ export const login = async (req, res) => {
         if (isNaN(parsedAge) || parsedAge < 18) {
           return res.status(403).json({
             success: false,
-            message: 'Age restriction violation: Members must be at least 18 years old (Age ≥ 18) to access gym facilities.',
+            message: 'You are not eligible to login as you are below 18',
           });
         }
       }
@@ -173,7 +173,7 @@ export const login = async (req, res) => {
         if (calculatedAge < 18) {
           return res.status(403).json({
             success: false,
-            message: `Age restriction violation: Member record indicates age ${calculatedAge}. Members must be at least 18 years old.`,
+            message: 'You are not eligible to login as you are below 18',
           });
         }
       }

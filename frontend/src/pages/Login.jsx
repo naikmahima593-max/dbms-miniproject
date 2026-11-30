@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import Modal from '../components/Modal';
 import {
   Zap,
   Lock,
@@ -21,6 +22,8 @@ export const Login = () => {
   const [selectedRole, setSelectedRole] = useState('admin');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showAgePopup, setShowAgePopup] = useState(false);
+  const [popupMessage, setPopupMessage] = useState('');
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -49,22 +52,34 @@ export const Login = () => {
     // Age restriction validation
     const parsedAge = parseInt(age, 10);
     if (!age || isNaN(parsedAge)) {
-      setError('Please fill in your age to continue.');
+      const msg = 'Please fill in your age to continue.';
+      setError(msg);
+      setPopupMessage(msg);
+      setShowAgePopup(true);
       return;
     }
 
     if (selectedRole === 'admin' && parsedAge <= 20) {
-      setError('Age restriction violation: Administrators must be above 20 years old (21+) to log in.');
+      const msg = 'You are not eligible to login as you are below 20';
+      setError(msg);
+      setPopupMessage(msg);
+      setShowAgePopup(true);
       return;
     }
 
     if (selectedRole === 'trainer' && parsedAge <= 20) {
-      setError('Age restriction violation: Certified trainers must be above 20 years old (21+) to log in.');
+      const msg = 'You are not eligible to login as you are below 20';
+      setError(msg);
+      setPopupMessage(msg);
+      setShowAgePopup(true);
       return;
     }
 
     if (selectedRole === 'member' && parsedAge < 18) {
-      setError('Age restriction violation: You must be at least 18 years old (Age ≥ 18) to log in as a member.');
+      const msg = 'You are not eligible to login as you are below 18';
+      setError(msg);
+      setPopupMessage(msg);
+      setShowAgePopup(true);
       return;
     }
 
@@ -74,7 +89,17 @@ export const Login = () => {
       await login(username, password, parsedAge);
       navigate('/');
     } catch (err) {
-      setError(err.message || 'Login failed. Please check your credentials.');
+      const errMsg = err.message || 'Login failed. Please check your credentials.';
+      setError(errMsg);
+      if (
+        errMsg.toLowerCase().includes('below 20') ||
+        errMsg.toLowerCase().includes('below 18') ||
+        errMsg.toLowerCase().includes('eligible') ||
+        errMsg.toLowerCase().includes('age restriction')
+      ) {
+        setPopupMessage(errMsg);
+        setShowAgePopup(true);
+      }
     } finally {
       setLoading(false);
     }
@@ -414,6 +439,67 @@ export const Login = () => {
           💪 STRENGTH &bull; ENDURANCE &bull; DISCIPLINE &bull; RESULTS
         </div>
       </div>
+
+      {/* Age Eligibility Pop-up Modal */}
+      <Modal
+        isOpen={showAgePopup}
+        onClose={() => setShowAgePopup(false)}
+        title="Eligibility Verification Alert"
+        subtitle="IronPulse Club Age Requirement Policy"
+        maxWidth="440px"
+      >
+        <div style={{ textAlign: 'center', padding: '10px 6px 6px' }}>
+          <div
+            style={{
+              width: 58,
+              height: 58,
+              borderRadius: '50%',
+              backgroundColor: 'rgba(239, 68, 68, 0.14)',
+              border: '2px solid rgba(239, 68, 68, 0.35)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 16px',
+            }}
+          >
+            <AlertCircle size={32} color="var(--danger)" />
+          </div>
+
+          <h3
+            style={{
+              fontSize: '1.25rem',
+              fontWeight: 800,
+              color: '#f87171',
+              marginBottom: '10px',
+              lineHeight: 1.4,
+            }}
+          >
+            {popupMessage}
+          </h3>
+
+          <p
+            style={{
+              color: 'var(--text-muted)',
+              fontSize: '0.88rem',
+              lineHeight: 1.5,
+              marginBottom: '22px',
+            }}
+          >
+            {selectedRole === 'member'
+              ? 'Members must be 18 years or older to register and access gym facilities.'
+              : 'Administrators and personal trainers must be above 20 years of age (21+) to access portal operations.'}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => setShowAgePopup(false)}
+            className="btn btn-primary"
+            style={{ width: '100%', padding: '11px', justifyContent: 'center', fontWeight: 700 }}
+          >
+            Understood
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 };
