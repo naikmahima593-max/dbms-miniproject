@@ -250,11 +250,13 @@ export const Trainers = () => {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+            gridTemplateColumns: isMember
+              ? 'minmax(320px, 460px)'
+              : 'repeat(auto-fill, minmax(320px, 1fr))',
             gap: '22px',
           }}
         >
-          {trainers.map((t) => (
+          {(isMember ? trainers.slice(0, 1) : trainers).map((t) => (
             <div key={t.trainer_id} className="card" style={{ display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '14px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

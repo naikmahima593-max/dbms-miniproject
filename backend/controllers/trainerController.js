@@ -36,15 +36,16 @@ export const getAllTrainers = async (req, res) => {
     `;
     const params = [];
 
-    // Privacy rule: Members can ONLY see the single coach selected in their active/latest plan
+    // Privacy rule: Members can ONLY see the single coach assigned to their current active subscription (no past coaches)
     if (isMember && for_selection !== 'true') {
       query += ` AND t.trainer_id = (
         SELECT trainer_id 
         FROM Memberships 
-        WHERE member_id = ? AND trainer_id IS NOT NULL
-        ORDER BY 
-          CASE WHEN status = 'Active' AND end_date >= CURRENT_DATE THEN 1 ELSE 2 END,
-          membership_id DESC 
+        WHERE member_id = ? 
+          AND status = 'Active' 
+          AND end_date >= CURRENT_DATE 
+          AND trainer_id IS NOT NULL
+        ORDER BY membership_id DESC 
         LIMIT 1
       )`;
       params.push(req.admin.admin_id);
@@ -88,22 +89,23 @@ export const getTrainerById = async (req, res) => {
       });
     }
 
-    // Privacy: Members can only view the single coach selected in their active/latest plan
+    // Privacy: Members can only view the single coach assigned to their active subscription
     if (req.admin && req.admin.user_type === 'Member') {
       const [chosen] = await pool.query(
         `SELECT trainer_id 
          FROM Memberships 
-         WHERE member_id = ? AND trainer_id IS NOT NULL
-         ORDER BY 
-           CASE WHEN status = 'Active' AND end_date >= CURRENT_DATE THEN 1 ELSE 2 END,
-           membership_id DESC 
+         WHERE member_id = ? 
+           AND status = 'Active' 
+           AND end_date >= CURRENT_DATE 
+           AND trainer_id IS NOT NULL
+         ORDER BY membership_id DESC 
          LIMIT 1`,
         [req.admin.admin_id]
       );
       if (chosen.length === 0 || String(chosen[0].trainer_id) !== String(id)) {
         return res.status(403).json({
           success: false,
-          message: 'Access restricted: You can only view details of your chosen personal trainer.',
+          message: 'Access restricted: You can only view details of your currently assigned active personal coach.',
         });
       }
     }

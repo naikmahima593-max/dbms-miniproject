@@ -113,7 +113,14 @@ export const getMemberById = async (req, res) => {
       }
     }
 
-    // Privacy Protection: A Member can ONLY see the full membership & payment history of themselves
+    // Privacy Protection: Members cannot view other members' profiles
+    if (req.admin && req.admin.user_type === 'Member' && String(req.admin.admin_id) !== String(id)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied: You cannot view another member's private information.",
+      });
+    }
+
     const isAuthorized = req.admin && (req.admin.user_type === 'Admin' || req.admin.user_type === 'Trainer' || String(req.admin.admin_id) === String(id));
     if (!isAuthorized) {
       return res.json({
