@@ -90,7 +90,7 @@ CREATE TABLE Membership_Plans (
     duration_months INT NOT NULL CHECK (duration_months > 0),
     price DECIMAL(10,2) NOT NULL CHECK (price >= 0),
     description TEXT,
-    status ENUM('Active', 'Inactive') DEFAULT 'Active',
+    status ENUM('Active', 'Inactive', 'Expired') DEFAULT 'Active',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 

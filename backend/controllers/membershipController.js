@@ -5,6 +5,17 @@ export const getAllMemberships = async (req, res) => {
   try {
     const { status, member_id } = req.query;
 
+    // Auto-update expired memberships whose duration has elapsed
+    try {
+      await pool.query(`
+        UPDATE Memberships 
+        SET status = 'Expired' 
+        WHERE status = 'Active' AND end_date < CURRENT_DATE
+      `);
+    } catch (syncErr) {
+      console.warn('Membership auto-expiry sync note:', syncErr.message);
+    }
+
     let query = `
       SELECT 
         m.membership_id,
@@ -20,9 +31,16 @@ export const getAllMemberships = async (req, res) => {
         t.specialty AS trainer_specialty,
         m.start_date,
         m.end_date,
-        DATEDIFF(m.end_date, CURDATE()) AS days_remaining,
+        DATEDIFF(m.end_date, CURRENT_DATE) AS days_remaining,
         m.total_amount,
-        m.status,
+        CASE 
+          WHEN m.end_date < CURRENT_DATE THEN 'Expired' 
+          ELSE m.status 
+        END AS status,
+        CASE 
+          WHEN m.end_date < CURRENT_DATE OR m.status = 'Expired' THEN 1 
+          ELSE 0 
+        END AS is_expired,
         m.created_at
       FROM Memberships m
       INNER JOIN Members mem ON m.member_id = mem.member_id
@@ -33,8 +51,14 @@ export const getAllMemberships = async (req, res) => {
     const params = [];
 
     if (status && status !== 'All') {
-      query += ` AND m.status = ?`;
-      params.push(status);
+      if (status === 'Expired') {
+        query += ` AND (m.status = 'Expired' OR m.end_date < CURRENT_DATE)`;
+      } else if (status === 'Active') {
+        query += ` AND m.status = 'Active' AND m.end_date >= CURRENT_DATE`;
+      } else {
+        query += ` AND m.status = ?`;
+        params.push(status);
+      }
     }
 
     // Privacy Protection: Members see only their own plan, Trainers see only members who chose them
@@ -79,7 +103,14 @@ export const getMembershipById = async (req, res) => {
         m.start_date,
         m.end_date,
         m.total_amount,
-        m.status,
+        CASE 
+          WHEN m.end_date < CURRENT_DATE THEN 'Expired' 
+          ELSE m.status 
+        END AS status,
+        CASE 
+          WHEN m.end_date < CURRENT_DATE OR m.status = 'Expired' THEN 1 
+          ELSE 0 
+        END AS is_expired,
         m.created_at
       FROM Memberships m
       INNER JOIN Members mem ON m.member_id = mem.member_id
@@ -133,7 +164,7 @@ export const assignMembership = async (req, res) => {
 
     // 1. Fetch Plan details for duration and price
     const [plans] = await connection.query(
-      'SELECT plan_id, plan_name, duration_months, price FROM Membership_Plans WHERE plan_id = ?',
+      'SELECT plan_id, plan_name, duration_months, price, status FROM Membership_Plans WHERE plan_id = ?',
       [plan_id]
     );
 
@@ -142,6 +173,13 @@ export const assignMembership = async (req, res) => {
     }
 
     const plan = plans[0];
+
+    if (plan.status === 'Inactive' || plan.status === 'Expired') {
+      return res.status(400).json({
+        success: false,
+        message: `Plan "${plan.plan_name}" is currently ${plan.status.toLowerCase()} and disabled for new subscriptions.`,
+      });
+    }
 
     // 2. Calculate End Date = start_date + duration_months
     const startDateObj = new Date(start_date);

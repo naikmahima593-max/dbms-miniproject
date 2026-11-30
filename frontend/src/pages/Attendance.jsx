@@ -33,6 +33,7 @@ export const Attendance = () => {
   const [attendanceList, setAttendanceList] = useState([]);
   const [monthlySummaryList, setMonthlySummaryList] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [memberPlanStatus, setMemberPlanStatus] = useState(null);
 
   const [checkingIn, setCheckingIn] = useState(false);
   const [checkingOut, setCheckingOut] = useState(false);
@@ -54,6 +55,40 @@ export const Attendance = () => {
         ]);
         if (attResult.success) setAttendanceList(attResult.data);
         if (sumResult.success) setMonthlySummaryList(sumResult.data);
+      }
+
+      // Check plan validity for member attendance access
+      if (isMember) {
+        try {
+          const memRes = await api.getMemberships();
+          if (memRes.success) {
+            const subs = memRes.data || [];
+            const activeSub = subs.find(
+              (s) => s.status === 'Active' && Number(s.days_remaining) >= 0
+            );
+            if (activeSub) {
+              setMemberPlanStatus({
+                hasActivePlan: true,
+                planName: activeSub.plan_name,
+                endDate: activeSub.end_date,
+              });
+            } else if (subs.length > 0) {
+              setMemberPlanStatus({
+                hasActivePlan: false,
+                planName: subs[0].plan_name,
+                endDate: subs[0].end_date,
+                isExpired: true,
+              });
+            } else {
+              setMemberPlanStatus({
+                hasActivePlan: false,
+                noPlan: true,
+              });
+            }
+          }
+        } catch (planErr) {
+          console.warn('Membership verification note:', planErr.message);
+        }
       }
     } catch (err) {
       console.error('Error loading attendance:', err);
@@ -110,17 +145,7 @@ export const Attendance = () => {
     }
   };
 
-  // Handle Admin Delete Attendance Record
-  const handleDeleteAttendance = async (attendanceId) => {
-    try {
-      const res = await api.deleteAttendance(attendanceId);
-      if (res.success) {
-        loadData();
-      }
-    } catch (err) {
-      console.error('Error deleting attendance:', err);
-    }
-  };
+
 
   // Total active attendance entries across gym on selected date without checkout
   const activeWorkoutCount = attendanceList.filter((a) => !a.check_out_time).length;
@@ -378,12 +403,22 @@ export const Attendance = () => {
                 <form onSubmit={handleCheckIn}>
                   <button
                     type="submit"
-                    disabled={checkingIn}
+                    disabled={checkingIn || (isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan)}
                     className="btn btn-secondary"
-                    style={{ width: '100%', justifyContent: 'center', gap: '8px' }}
+                    style={{
+                      width: '100%',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      opacity: isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan ? 0.5 : 1,
+                      cursor: isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan ? 'not-allowed' : 'pointer',
+                    }}
                   >
                     <LogIn size={16} />
-                    {checkingIn ? 'Punching in...' : 'Punch In Another Session'}
+                    {checkingIn
+                      ? 'Punching in...'
+                      : isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan
+                      ? 'Punch-In Disabled (Plan Expired)'
+                      : 'Punch In Another Session'}
                   </button>
                 </form>
               </div>
@@ -398,6 +433,34 @@ export const Attendance = () => {
                     ? 'Punch in your trainer shift attendance upon arriving at the gym'
                     : 'Punch in your workout attendance upon arriving at the gym floor'}
                 </p>
+
+                {isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '14px 16px',
+                      backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                      border: '1px solid rgba(239, 68, 68, 0.35)',
+                      borderRadius: 'var(--radius-md)',
+                      color: '#fca5a5',
+                      marginBottom: '18px',
+                    }}
+                  >
+                    <AlertCircle size={22} color="var(--danger)" style={{ flexShrink: 0 }} />
+                    <div>
+                      <div style={{ fontWeight: 700, color: '#f87171', fontSize: '0.92rem' }}>
+                        Attendance Disabled: Membership Plan Expired
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        {memberPlanStatus.endDate
+                          ? `Your membership plan expired on ${memberPlanStatus.endDate}. Attendance punching is disabled until your plan is renewed in the Membership Portal.`
+                          : 'No active membership plan found. Please select and subscribe to a plan to enable attendance punching.'}
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <form onSubmit={handleCheckIn}>
                   <div className="form-group">
@@ -423,11 +486,19 @@ export const Attendance = () => {
                     <button
                       type="submit"
                       className="btn btn-primary"
-                      disabled={checkingIn}
-                      style={{ gap: '8px' }}
+                      disabled={checkingIn || (isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan)}
+                      style={{
+                        gap: '8px',
+                        opacity: isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan ? 0.5 : 1,
+                        cursor: isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan ? 'not-allowed' : 'pointer',
+                      }}
                     >
                       <LogIn size={16} />
-                      {checkingIn ? 'Recording...' : 'Punch In My Attendance'}
+                      {checkingIn
+                        ? 'Recording...'
+                        : isMember && memberPlanStatus && !memberPlanStatus.hasActivePlan
+                        ? 'Punch-In Disabled (Plan Expired)'
+                        : 'Punch In My Attendance'}
                     </button>
                   </div>
                 </form>
@@ -607,7 +678,6 @@ export const Attendance = () => {
                       <th>Check-Out Time</th>
                       <th>Duration</th>
                       <th>Status</th>
-                      <th style={{ textAlign: 'right' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -655,15 +725,6 @@ export const Attendance = () => {
                         </td>
                         <td>
                           <Badge status={att.check_out_time ? 'Completed' : 'Present'} />
-                        </td>
-                        <td style={{ textAlign: 'right' }}>
-                          <button
-                            onClick={() => handleDeleteAttendance(att.attendance_id)}
-                            className="btn-icon btn-icon-danger"
-                            title="Remove Log"
-                          >
-                            <Trash2 size={15} />
-                          </button>
                         </td>
                       </tr>
                     ))}

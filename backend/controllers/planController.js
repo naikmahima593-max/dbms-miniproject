@@ -12,7 +12,7 @@ export const getAllPlans = async (req, res) => {
         p.description,
         p.status,
         p.created_at,
-        COUNT(CASE WHEN m.status = 'Active' THEN m.membership_id END) AS active_subscribers_count
+        COUNT(CASE WHEN m.status = 'Active' AND m.end_date >= CURRENT_DATE THEN m.membership_id END) AS active_subscribers_count
       FROM Membership_Plans p
       LEFT JOIN Memberships m ON p.plan_id = m.plan_id
       GROUP BY p.plan_id, p.plan_name, p.duration_months, p.price, p.description, p.status, p.created_at

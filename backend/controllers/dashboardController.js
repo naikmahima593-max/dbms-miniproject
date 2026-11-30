@@ -2,6 +2,13 @@ import { pool } from '../config/db.js';
 
 export const getDashboardStats = async (req, res) => {
   try {
+    // Auto-update expired memberships
+    try {
+      await pool.query("UPDATE Memberships SET status = 'Expired' WHERE status = 'Active' AND end_date < CURRENT_DATE");
+    } catch (e) {
+      // ignore
+    }
+
     // 1. Total Members
     const [[{ total_members }]] = await pool.query(
       'SELECT COUNT(*) AS total_members FROM Members'
@@ -14,7 +21,7 @@ export const getDashboardStats = async (req, res) => {
 
     // 3. Active Memberships
     const [[{ active_memberships }]] = await pool.query(
-      "SELECT COUNT(*) AS active_memberships FROM Memberships WHERE status = 'Active'"
+      "SELECT COUNT(*) AS active_memberships FROM Memberships WHERE status = 'Active' AND end_date >= CURRENT_DATE"
     );
 
     // 4. Total Revenue (SUM aggregate)
@@ -36,7 +43,7 @@ export const getDashboardStats = async (req, res) => {
         p.plan_name,
         m.start_date,
         m.end_date,
-        m.status,
+        CASE WHEN m.end_date < CURRENT_DATE THEN 'Expired' ELSE m.status END AS status,
         m.total_amount
       FROM Memberships m
       INNER JOIN Members mem ON m.member_id = mem.member_id

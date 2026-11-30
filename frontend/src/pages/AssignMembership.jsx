@@ -80,6 +80,13 @@ export const AssignMembership = () => {
   }, [searchParams]);
 
   // Compute End Date & Price Preview
+  const hasActivePlan = memberships.some(
+    (m) => m.status === 'Active' && Number(m.days_remaining) >= 0 && (!m.end_date || new Date(m.end_date) >= new Date(new Date().toDateString()))
+  );
+  const hasExpiredPlan = memberships.some(
+    (m) => m.status === 'Expired' || Number(m.days_remaining) < 0 || (m.end_date && new Date(m.end_date) < new Date(new Date().toDateString()))
+  );
+
   const selectedPlan = plans.find((p) => String(p.plan_id) === String(selectedPlanId));
   let calculatedEndDate = '';
   if (selectedPlan && startDate) {
@@ -200,54 +207,90 @@ export const AssignMembership = () => {
 
       {/* 2. MEMBER VIEW: Self-Service Plan Selection Form */}
       {isMember && (
-        <div className="card" style={{ marginBottom: '32px' }}>
-          <h3 className="card-title">
-            <Sparkles size={20} color="var(--primary)" />
-            Select Your Membership Package
-          </h3>
-          <p className="card-subtitle">
-            Instant activation with automatic ACID transaction &amp; official receipt generation
-          </p>
-
-          {loading ? (
-            <LoadingSpinner message="Loading membership plans..." />
-          ) : (
-            <form onSubmit={handleMemberSubmit}>
-              <div className="form-row">
-                {/* Member locked to logged-in user */}
-                <div className="form-group">
-                  <label className="form-label">Subscribing Member (You)</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    disabled
-                    value={`${admin?.full_name} (${admin?.email || admin?.username})`}
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.03)',
-                      color: 'var(--text-main)',
-                      fontWeight: 600,
-                      cursor: 'not-allowed',
-                    }}
-                  />
+        <>
+          {/* Expired Plan Alert for Members */}
+          {hasExpiredPlan && !hasActivePlan && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '14px',
+                padding: '16px 20px',
+                backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                border: '1px solid rgba(239, 68, 68, 0.35)',
+                borderRadius: 'var(--radius-md)',
+                marginBottom: '24px',
+                color: '#fca5a5',
+              }}
+            >
+              <AlertCircle size={24} color="var(--danger)" style={{ flexShrink: 0 }} />
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#f87171' }}>
+                  Your Membership Plan Has Expired (Privileges Disabled)
                 </div>
-
-                {/* Plan Selection */}
-                <div className="form-group">
-                  <label className="form-label">Choose Plan Tier *</label>
-                  <select
-                    className="form-control"
-                    required
-                    value={selectedPlanId}
-                    onChange={(e) => setSelectedPlanId(e.target.value)}
-                  >
-                    <option value="">-- Choose Your Plan Tier --</option>
-                    {plans.map((p) => (
-                      <option key={p.plan_id} value={p.plan_id}>
-                        {p.plan_name} ({p.duration_months} mo) - ₹{Number(p.price).toLocaleString('en-IN')}
-                      </option>
-                    ))}
-                  </select>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  Your subscription validity has ended after its duration. Gym attendance punch-in and facility access are disabled. Please choose a package below to renew your plan.
                 </div>
+              </div>
+            </div>
+          )}
+
+          <div className="card" style={{ marginBottom: '32px' }}>
+            <h3 className="card-title">
+              <Sparkles size={20} color="var(--primary)" />
+              {hasExpiredPlan && !hasActivePlan ? 'Renew Your Membership Package' : 'Select Your Membership Package'}
+            </h3>
+            <p className="card-subtitle">
+              Instant activation with automatic ACID transaction &amp; official receipt generation
+            </p>
+
+            {loading ? (
+              <LoadingSpinner message="Loading membership plans..." />
+            ) : (
+              <form onSubmit={handleMemberSubmit}>
+                <div className="form-row">
+                  {/* Member locked to logged-in user */}
+                  <div className="form-group">
+                    <label className="form-label">Subscribing Member (You)</label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      disabled
+                      value={`${admin?.full_name} (${admin?.email || admin?.username})`}
+                      style={{
+                        background: 'rgba(255, 255, 255, 0.03)',
+                        color: 'var(--text-main)',
+                        fontWeight: 600,
+                        cursor: 'not-allowed',
+                      }}
+                    />
+                  </div>
+
+                  {/* Plan Selection */}
+                  <div className="form-group">
+                    <label className="form-label">Choose Plan Tier *</label>
+                    <select
+                      className="form-control"
+                      required
+                      value={selectedPlanId}
+                      onChange={(e) => setSelectedPlanId(e.target.value)}
+                    >
+                      <option value="">-- Choose Your Plan Tier --</option>
+                      {plans.map((p) => {
+                        const isExpiredOrInactive = p.status === 'Inactive' || p.status === 'Expired';
+                        return (
+                          <option
+                            key={p.plan_id}
+                            value={p.plan_id}
+                            disabled={isExpiredOrInactive}
+                          >
+                            {p.plan_name} ({p.duration_months} mo) - ₹{Number(p.price).toLocaleString('en-IN')}
+                            {isExpiredOrInactive ? ` [${p.status} - Disabled]` : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
 
                 {/* Personal Trainer (Optional) */}
                 <div className="form-group">
@@ -349,7 +392,8 @@ export const AssignMembership = () => {
             </form>
           )}
         </div>
-      )}
+      </>
+    )}
 
       {/* 3. TABLE: Subscriptions */}
       <div className="card">
@@ -380,55 +424,95 @@ export const AssignMembership = () => {
             </thead>
             <tbody>
               {memberships.length > 0 ? (
-                memberships.map((m) => (
-                  <tr key={m.membership_id}>
-                    <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}>
-                      #{m.membership_id}
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 700 }}>{m.member_name}</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>{m.member_phone}</div>
-                    </td>
-                    <td>
-                      <span className="badge badge-plan">{m.plan_name}</span>
-                    </td>
-                    <td>
-                      <span style={{ fontSize: '0.85rem' }}>{m.trainer_name || 'Unassigned'}</span>
-                    </td>
-                    <td style={{ fontSize: '0.8rem' }}>
-                      {m.start_date} &rarr; {m.end_date}
-                    </td>
-                    <td>
-                      {m.days_remaining > 0 ? (
-                        <span style={{ color: 'var(--success)', fontWeight: 600, fontSize: '0.825rem' }}>
-                          {m.days_remaining} Days
-                        </span>
-                      ) : (
-                        <span style={{ color: 'var(--danger)', fontSize: '0.825rem' }}>Expired</span>
-                      )}
-                    </td>
-                    <td style={{ fontWeight: 700 }}>
-                      ₹{Number(m.total_amount).toLocaleString('en-IN')}
-                    </td>
-                    <td>
-                      <Badge status={m.status} />
-                    </td>
-                    {isAdmin && (
-                      <td style={{ textAlign: 'right' }}>
-                        <button
-                          onClick={() => {
-                            setSelectedMembership(m);
-                            setNewStatus(m.status);
-                            setIsStatusModalOpen(true);
-                          }}
-                          className="btn btn-secondary btn-sm"
-                        >
-                          Change Status
-                        </button>
+                memberships.map((m) => {
+                  const isExpired =
+                    m.status === 'Expired' ||
+                    Number(m.days_remaining) < 0 ||
+                    (m.end_date && new Date(m.end_date) < new Date(new Date().toDateString()));
+                  return (
+                    <tr
+                      key={m.membership_id}
+                      style={{
+                        backgroundColor: isExpired ? 'rgba(239, 68, 68, 0.05)' : undefined,
+                        opacity: isExpired ? 0.78 : 1,
+                      }}
+                    >
+                      <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}>
+                        #{m.membership_id}
                       </td>
-                    )}
-                  </tr>
-                ))
+                      <td>
+                        <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          {m.member_name}
+                          {isExpired && (
+                            <span
+                              style={{
+                                fontSize: '0.65rem',
+                                padding: '1px 6px',
+                                borderRadius: '4px',
+                                background: 'rgba(239, 68, 68, 0.2)',
+                                color: '#f87171',
+                                fontWeight: 800,
+                              }}
+                            >
+                              EXPIRED
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>{m.member_phone}</div>
+                      </td>
+                      <td>
+                        <span className="badge badge-plan">{m.plan_name}</span>
+                      </td>
+                      <td>
+                        <span style={{ fontSize: '0.85rem' }}>{m.trainer_name || 'Unassigned'}</span>
+                      </td>
+                      <td style={{ fontSize: '0.8rem', color: isExpired ? 'var(--text-muted)' : 'inherit' }}>
+                        {m.start_date} &rarr; {m.end_date}
+                      </td>
+                      <td>
+                        {!isExpired && m.days_remaining >= 0 ? (
+                          <span style={{ color: 'var(--success)', fontWeight: 600, fontSize: '0.825rem' }}>
+                            {m.days_remaining} Days
+                          </span>
+                        ) : (
+                          <span
+                            style={{
+                              color: 'var(--danger)',
+                              fontWeight: 700,
+                              fontSize: '0.825rem',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                            }}
+                          >
+                            <AlertCircle size={13} />
+                            Expired ({Math.abs(Number(m.days_remaining) || 0)}d ago)
+                          </span>
+                        )}
+                      </td>
+                      <td style={{ fontWeight: 700 }}>
+                        ₹{Number(m.total_amount).toLocaleString('en-IN')}
+                      </td>
+                      <td>
+                        <Badge status={isExpired ? 'Expired' : m.status} />
+                      </td>
+                      {isAdmin && (
+                        <td style={{ textAlign: 'right' }}>
+                          <button
+                            onClick={() => {
+                              setSelectedMembership(m);
+                              setNewStatus(isExpired ? 'Expired' : m.status);
+                              setIsStatusModalOpen(true);
+                            }}
+                            className="btn btn-secondary btn-sm"
+                          >
+                            Change Status
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan={isAdmin ? 9 : 8} style={{ textAlign: 'center', padding: '30px', color: 'var(--text-dim)' }}>

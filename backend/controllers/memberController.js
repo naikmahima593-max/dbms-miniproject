@@ -23,7 +23,7 @@ export const getAllMembers = async (req, res) => {
         p.plan_name AS active_plan,
         m.end_date AS plan_expiry
       FROM Members mem
-      LEFT JOIN Memberships m ON mem.member_id = m.member_id AND m.status = 'Active'
+      LEFT JOIN Memberships m ON mem.member_id = m.member_id AND m.status = 'Active' AND m.end_date >= CURRENT_DATE
       LEFT JOIN Membership_Plans p ON m.plan_id = p.plan_id
       WHERE 1=1
     `;
@@ -131,7 +131,7 @@ export const getMemberById = async (req, res) => {
         m.start_date,
         m.end_date,
         m.total_amount,
-        m.status
+        CASE WHEN m.end_date < CURRENT_DATE THEN 'Expired' ELSE m.status END AS status
       FROM Memberships m
       INNER JOIN Membership_Plans p ON m.plan_id = p.plan_id
       LEFT JOIN Trainers t ON m.trainer_id = t.trainer_id

@@ -189,6 +189,7 @@ export const Plans = () => {
         >
           {plans.map((p) => {
             const isYearly = p.duration_months === 12;
+            const isExpired = p.status === 'Expired' || p.status === 'Inactive';
             return (
               <div
                 key={p.plan_id}
@@ -197,11 +198,17 @@ export const Plans = () => {
                   display: 'flex',
                   flexDirection: 'column',
                   position: 'relative',
-                  border: isYearly ? '1px solid rgba(255, 107, 0, 0.4)' : undefined,
-                  boxShadow: isYearly ? '0 10px 30px rgba(255, 107, 0, 0.15)' : undefined,
+                  border: isExpired
+                    ? '1px dashed rgba(239, 68, 68, 0.45)'
+                    : isYearly
+                    ? '1px solid rgba(255, 107, 0, 0.4)'
+                    : undefined,
+                  boxShadow: isYearly && !isExpired ? '0 10px 30px rgba(255, 107, 0, 0.15)' : undefined,
+                  opacity: isExpired ? 0.72 : 1,
+                  background: isExpired ? 'rgba(239, 68, 68, 0.03)' : undefined,
                 }}
               >
-                {isYearly && (
+                {isYearly && !isExpired && (
                   <div
                     style={{
                       position: 'absolute',
@@ -217,6 +224,26 @@ export const Plans = () => {
                     }}
                   >
                     BEST VALUE
+                  </div>
+                )}
+
+                {isExpired && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 16,
+                      right: 16,
+                      background: 'rgba(239, 68, 68, 0.2)',
+                      color: '#f87171',
+                      border: '1px solid rgba(239, 68, 68, 0.4)',
+                      fontSize: '0.68rem',
+                      fontWeight: 800,
+                      padding: '3px 8px',
+                      borderRadius: '9999px',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    PLAN {p.status.toUpperCase()}
                   </div>
                 )}
 
@@ -291,6 +318,14 @@ export const Plans = () => {
                         <Trash2 size={16} />
                       </button>
                     </div>
+                  ) : isExpired ? (
+                    <button
+                      disabled
+                      className="btn btn-secondary btn-sm"
+                      style={{ opacity: 0.5, cursor: 'not-allowed', gap: '6px' }}
+                    >
+                      Plan Expired / Disabled
+                    </button>
                   ) : (
                     <button
                       onClick={() => navigate(`/assign-membership?plan_id=${p.plan_id}`)}
@@ -383,6 +418,7 @@ export const Plans = () => {
             >
               <option value="Active">Active</option>
               <option value="Inactive">Inactive</option>
+              <option value="Expired">Expired</option>
             </select>
           </div>
 
@@ -469,6 +505,7 @@ export const Plans = () => {
             >
               <option value="Active">Active</option>
               <option value="Inactive">Inactive</option>
+              <option value="Expired">Expired</option>
             </select>
           </div>
 

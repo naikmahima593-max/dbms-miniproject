@@ -266,11 +266,29 @@ export const checkInMember = async (req, res) => {
 
     // 2. Check if member has an Active membership
     const [membershipRows] = await pool.query(
-      "SELECT membership_id FROM Memberships WHERE member_id = ? AND status = 'Active' AND end_date >= CURDATE()",
+      "SELECT membership_id, end_date FROM Memberships WHERE member_id = ? AND status = 'Active' AND end_date >= CURRENT_DATE",
       [member_id]
     );
 
     const hasActivePlan = membershipRows.length > 0;
+
+    if (!hasActivePlan) {
+      // Look up latest membership to provide expiry date context
+      const [latest] = await pool.query(
+        "SELECT end_date, status FROM Memberships WHERE member_id = ? ORDER BY end_date DESC LIMIT 1",
+        [member_id]
+      );
+      if (latest.length > 0) {
+        return res.status(403).json({
+          success: false,
+          message: `Attendance Disabled: Your membership plan expired on ${latest[0].end_date}. Attendance punching is disabled until your membership plan is renewed.`,
+        });
+      }
+      return res.status(403).json({
+        success: false,
+        message: 'Attendance Disabled: No active membership plan found. Please subscribe to a plan to punch attendance.',
+      });
+    }
 
     // 3. Check if member is already checked in today without checking out
     const [alreadyIn] = await pool.query(
@@ -372,18 +390,12 @@ export const checkOutMember = async (req, res) => {
   }
 };
 
-// DELETE attendance record (Admin only)
+// DELETE attendance record: FORBIDDEN!
+// Admins are strictly prohibited from removing or deleting attendance records.
+// Attendance records are immutable to prevent tampering or forgery.
 export const deleteAttendance = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const [result] = await pool.query('DELETE FROM Attendance WHERE attendance_id = ?', [id]);
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ success: false, message: 'Attendance record not found.' });
-    }
-
-    res.json({ success: true, message: 'Attendance record deleted successfully.' });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
+  return res.status(403).json({
+    success: false,
+    message: 'Attendance tampering prevention: Administrators cannot delete or remove attendance records. View-only access is permitted.',
+  });
 };
