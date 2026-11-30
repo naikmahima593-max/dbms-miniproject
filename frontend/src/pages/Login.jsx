@@ -64,6 +64,7 @@ export const Login = () => {
       setError(msg);
       setPopupMessage(msg);
       setShowAgePopup(true);
+      alert(msg);
       return;
     }
 
@@ -72,6 +73,7 @@ export const Login = () => {
       setError(msg);
       setPopupMessage(msg);
       setShowAgePopup(true);
+      alert(msg);
       return;
     }
 
@@ -80,6 +82,7 @@ export const Login = () => {
       setError(msg);
       setPopupMessage(msg);
       setShowAgePopup(true);
+      alert(msg);
       return;
     }
 
@@ -99,6 +102,7 @@ export const Login = () => {
       ) {
         setPopupMessage(errMsg);
         setShowAgePopup(true);
+        alert(errMsg);
       }
     } finally {
       setLoading(false);
@@ -305,7 +309,7 @@ export const Login = () => {
           </div>
         )}
 
-        <form onSubmit={handleSubmit}>
+        <form noValidate onSubmit={handleSubmit}>
           <div className="form-group">
             <label className="form-label">
               {selectedRole === 'admin' ? 'Username or Email' : selectedRole === 'trainer' ? 'Trainer Email or Phone' : 'Member Email or Phone'}
@@ -374,8 +378,6 @@ export const Login = () => {
                 className="form-control"
                 style={{ paddingLeft: '42px' }}
                 placeholder={selectedRole === 'member' ? 'Enter your age (e.g. 21)' : 'Enter your age (Must be above 20)'}
-                min={selectedRole === 'member' ? 18 : 21}
-                max="120"
                 value={age}
                 onChange={(e) => setAge(e.target.value)}
                 required
